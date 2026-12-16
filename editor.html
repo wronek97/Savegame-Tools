@@ -602,8 +602,14 @@ function ExtVal(code, bytes){ this.code = code; this.bytes = bytes; }
 function TimestampVal(sec, ns){ this.sec = sec; this.ns = ns; }
 
 // ---- Decoder MessagePack (sola lettura) ----
+// Oltre ai valori, il decoder ricorda il marcatore originale di ogni
+// campo. Così, riscrivendo il .bin, un intero salvato dal gioco come
+// int32/int64 resta int32/int64 (con i suoi byte nulli iniziali) invece
+// di essere accorciato nella forma MessagePack più corta.
 function decodeMsgPack(bytes){
   var pos = 0;
+  var lastLayout = null;
+  var rootLayout = null;
   var dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   function need(n){ if(pos + n > bytes.length) throw new Error(t("errTruncated")); }
   function str(n){
@@ -616,7 +622,8 @@ function decodeMsgPack(bytes){
     var b = bytes.slice(pos, pos + n);
     pos += n; return new BinVal(b);
   }
-  function ext(n){
+  function ext(n, layout){
+    layout.payloadLength = n;
     need(n + 1);
     var t = dv.getInt8(pos); pos += 1;
     if(t === -1){ // timestamp MessagePack
@@ -634,19 +641,33 @@ function decodeMsgPack(bytes){
     var b = bytes.slice(pos, pos + n);
     pos += n; return new ExtVal(t, b);
   }
-  function arr(n){ var a = []; for(var i = 0; i < n; i++) a.push(read()); return a; }
-  function map(n){
+  function arr(n, layout){
+    var a = [];
+    layout.children = [];
+    for(var i = 0; i < n; i++){ a.push(read()); layout.children.push(lastLayout); }
+    return a;
+  }
+  function map(n, layout){
     var o = {};
-    for(var i = 0; i < n; i++){ var k = read(); o[String(k)] = read(); }
+    layout.entries = [];
+    for(var i = 0; i < n; i++){
+      var k = read(), keyLayout = lastLayout;
+      var v = read();
+      layout.entries.push({ key: String(k), keyLayout: keyLayout, valueLayout: lastLayout });
+      o[String(k)] = v;
+    }
     return o;
   }
   function read(){
     need(1);
     var b = bytes[pos++];
+    var layout = { marker: b };
+    lastLayout = layout;
+    if(rootLayout === null) rootLayout = layout;
     if(b <= 0x7f) return b;
     if(b >= 0xe0) return b - 0x100;
-    if((b & 0xf0) === 0x80) return map(b & 0x0f);
-    if((b & 0xf0) === 0x90) return arr(b & 0x0f);
+    if((b & 0xf0) === 0x80){ var mapValue = map(b & 0x0f, layout); lastLayout = layout; return mapValue; }
+    if((b & 0xf0) === 0x90){ var arrValue = arr(b & 0x0f, layout); lastLayout = layout; return arrValue; }
     if((b & 0xe0) === 0xa0) return str(b & 0x1f);
     var n, v;
     switch(b){
@@ -656,9 +677,9 @@ function decodeMsgPack(bytes){
       case 0xc4: need(1); return bin(bytes[pos++]);
       case 0xc5: need(2); n = dv.getUint16(pos); pos += 2; return bin(n);
       case 0xc6: need(4); n = dv.getUint32(pos); pos += 4; return bin(n);
-      case 0xc7: need(1); return ext(bytes[pos++]);
-      case 0xc8: need(2); n = dv.getUint16(pos); pos += 2; return ext(n);
-      case 0xc9: need(4); n = dv.getUint32(pos); pos += 4; return ext(n);
+      case 0xc7: need(1); return ext(bytes[pos++], layout);
+      case 0xc8: need(2); n = dv.getUint16(pos); pos += 2; return ext(n, layout);
+      case 0xc9: need(4); n = dv.getUint32(pos); pos += 4; return ext(n, layout);
       case 0xca: need(4); v = dv.getFloat32(pos); pos += 4; return new FloatVal(v, true);
       case 0xcb: need(8); v = dv.getFloat64(pos); pos += 8; return new FloatVal(v);
       case 0xcc: need(1); return bytes[pos++];
@@ -671,23 +692,24 @@ function decodeMsgPack(bytes){
       case 0xd2: need(4); v = dv.getInt32(pos); pos += 4; return v;
       case 0xd3: need(8); v = dv.getBigInt64(pos); pos += 8;
         return (v <= 9007199254740991n && v >= -9007199254740991n) ? Number(v) : v;
-      case 0xd4: return ext(1);
-      case 0xd5: return ext(2);
-      case 0xd6: return ext(4);
-      case 0xd7: return ext(8);
-      case 0xd8: return ext(16);
+      case 0xd4: return ext(1, layout);
+      case 0xd5: return ext(2, layout);
+      case 0xd6: return ext(4, layout);
+      case 0xd7: return ext(8, layout);
+      case 0xd8: return ext(16, layout);
       case 0xd9: need(1); return str(bytes[pos++]);
       case 0xda: need(2); n = dv.getUint16(pos); pos += 2; return str(n);
       case 0xdb: need(4); n = dv.getUint32(pos); pos += 4; return str(n);
-      case 0xdc: need(2); n = dv.getUint16(pos); pos += 2; return arr(n);
-      case 0xdd: need(4); n = dv.getUint32(pos); pos += 4; return arr(n);
-      case 0xde: need(2); n = dv.getUint16(pos); pos += 2; return map(n);
-      case 0xdf: need(4); n = dv.getUint32(pos); pos += 4; return map(n);
+      case 0xdc: need(2); n = dv.getUint16(pos); pos += 2; arrValue = arr(n, layout); lastLayout = layout; return arrValue;
+      case 0xdd: need(4); n = dv.getUint32(pos); pos += 4; arrValue = arr(n, layout); lastLayout = layout; return arrValue;
+      case 0xde: need(2); n = dv.getUint16(pos); pos += 2; mapValue = map(n, layout); lastLayout = layout; return mapValue;
+      case 0xdf: need(4); n = dv.getUint32(pos); pos += 4; mapValue = map(n, layout); lastLayout = layout; return mapValue;
       default: throw new Error(t("errUnknownByte", { hex: b.toString(16) }));
     }
   }
   var value = read();
-  return { value: value, trailing: bytes.length - pos };
+  return { value: value, trailing: bytes.length - pos, layout: rootLayout,
+           trailingBytes: bytes.slice(pos) };
 }
 
 // ---- Tipi e formattazione ----
@@ -1268,7 +1290,12 @@ function parseXMLValue(text){
 }
 
 // ---- Encoder MessagePack (dati -> .bin) ----
-function encodeMsgPack(rootValue){
+// Se arriva anche il layout letto dal .bin originale, ogni campo viene
+// riscritto con la stessa larghezza di marcatore, quando il nuovo valore
+// ci sta: version int32 e salt int64 conservano quindi anche i byte
+// nulli iniziali. Senza layout (per esempio da XML) si usa la forma
+// MessagePack più corta.
+function encodeMsgPack(rootValue, layout, trailingBytes){
   var chunks = []; // byte singoli o Uint8Array
   var scratch = new DataView(new ArrayBuffer(8));
   function byte(b){ chunks.push(b & 0xff); }
@@ -1281,10 +1308,23 @@ function encodeMsgPack(rootValue){
   function i64(v){ scratch.setBigInt64(0, v); raw(8); }
   function f32(v){ scratch.setFloat32(0, v); raw(4); }
   function f64(v){ scratch.setFloat64(0, v); raw(8); }
-  function writeInt(v){
+  function writeInt(v, layout){
     var big = typeof v === "bigint" ? v : BigInt(v);
     if(big > 18446744073709551615n || big < -9223372036854775808n)
       throw new Error(t("errEncodeIntTooBig", { value: big }));
+    if(layout){
+      var marker = layout.marker;
+      if(marker <= 0x7f && big >= 0n && big < 128n){ byte(Number(big)); return; }
+      if(marker >= 0xe0 && big >= -32n && big < 0n){ byte(0x100 + Number(big)); return; }
+      if(marker === 0xcc && big >= 0n && big < 256n){ byte(marker); byte(Number(big)); return; }
+      if(marker === 0xcd && big >= 0n && big < 65536n){ byte(marker); u16(Number(big)); return; }
+      if(marker === 0xce && big >= 0n && big < 4294967296n){ byte(marker); u32(Number(big)); return; }
+      if(marker === 0xcf && big >= 0n){ byte(marker); u64(big); return; }
+      if(marker === 0xd0 && big >= -128n && big < 128n){ byte(marker); byte(Number(big)); return; }
+      if(marker === 0xd1 && big >= -32768n && big < 32768n){ byte(marker); i16(Number(big)); return; }
+      if(marker === 0xd2 && big >= -2147483648n && big < 2147483648n){ byte(marker); i32(Number(big)); return; }
+      if(marker === 0xd3 && big >= -9223372036854775808n && big < 9223372036854775808n){ byte(marker); i64(big); return; }
+    }
     if(big >= 0n){
       if(big < 128n) byte(Number(big));
       else if(big < 256n){ byte(0xcc); byte(Number(big)); }
@@ -1300,50 +1340,81 @@ function encodeMsgPack(rootValue){
     }
   }
   // code8 può essere null: liste e oggetti non hanno la forma a 8 bit.
-  function writeLen(fixPrefix, fixMax, code8, code16, code32, n){
+  // Con il layout originale si conserva anche la larghezza dell'intestazione.
+  function writeLen(fixPrefix, fixMask, fixMax, code8, code16, code32, n, layout){
+    if(layout){
+      var marker = layout.marker;
+      if((marker & fixMask) === fixPrefix && n <= fixMax){ byte(fixPrefix | n); return; }
+      if(code8 !== null && marker === code8 && n < 256){ byte(code8); byte(n); return; }
+      if(marker === code16 && n < 65536){ byte(code16); u16(n); return; }
+      if(marker === code32){ byte(code32); u32(n); return; }
+    }
     if(n <= fixMax) byte(fixPrefix | n);
     else if(code8 !== null && n < 256){ byte(code8); byte(n); }
     else if(n < 65536){ byte(code16); u16(n); }
     else { byte(code32); u32(n); }
   }
-  function writeString(s){
+  function writeString(s, layout){
     var bytes = new TextEncoder().encode(s);
-    writeLen(0xa0, 31, 0xd9, 0xda, 0xdb, bytes.length);
+    writeLen(0xa0, 0xe0, 31, 0xd9, 0xda, 0xdb, bytes.length, layout);
     chunks.push(bytes);
   }
-  function writeBin(bytes){
-    if(bytes.length < 256){ byte(0xc4); byte(bytes.length); }
+  function writeBin(bytes, layout){
+    var marker = layout ? layout.marker : null;
+    if(marker === 0xc4 && bytes.length < 256){ byte(marker); byte(bytes.length); }
+    else if(marker === 0xc5 && bytes.length < 65536){ byte(marker); u16(bytes.length); }
+    else if(marker === 0xc6){ byte(marker); u32(bytes.length); }
+    else if(bytes.length < 256){ byte(0xc4); byte(bytes.length); }
     else if(bytes.length < 65536){ byte(0xc5); u16(bytes.length); }
     else { byte(0xc6); u32(bytes.length); }
     chunks.push(bytes);
   }
-  function writeExt(code, bytes){
+  function writeExt(code, bytes, layout){
+    var marker = layout ? layout.marker : null;
     var fix = { 1: 0xd4, 2: 0xd5, 4: 0xd6, 8: 0xd7, 16: 0xd8 }[bytes.length];
-    if(fix !== undefined) byte(fix);
+    if(marker !== null && marker === fix) byte(marker);
+    else if(marker === 0xc7 && bytes.length < 256){ byte(marker); byte(bytes.length); }
+    else if(marker === 0xc8 && bytes.length < 65536){ byte(marker); u16(bytes.length); }
+    else if(marker === 0xc9){ byte(marker); u32(bytes.length); }
+    else if(fix !== undefined) byte(fix);
     else if(bytes.length < 256){ byte(0xc7); byte(bytes.length); }
     else if(bytes.length < 65536){ byte(0xc8); u16(bytes.length); }
     else { byte(0xc9); u32(bytes.length); }
     byte(code);
     chunks.push(bytes);
   }
-  function writeTimestamp(v){
+  function writeTimestamp(v, layout){
     var sec = v.sec, ns = v.ns;
-    if(ns === 0 && sec >= 0 && sec < 4294967296){
+    var wanted = layout ? layout.payloadLength : null;
+    if(wanted === 4 && ns === 0 && sec >= 0 && sec < 4294967296){
       var b4 = new Uint8Array(4);
       new DataView(b4.buffer).setUint32(0, sec);
-      writeExt(-1, b4);
-    } else if(sec >= 0 && sec < 17179869184){ // sotto 2^34: forma a 64 bit
+      writeExt(-1, b4, layout);
+    } else if(wanted === 8 && sec >= 0 && sec < 17179869184){
       var b8 = new Uint8Array(8);
       new DataView(b8.buffer).setBigUint64(0, (BigInt(ns) << 34n) | BigInt(sec));
-      writeExt(-1, b8);
-    } else {
+      writeExt(-1, b8, layout);
+    } else if(wanted === 12){
       var b12 = new Uint8Array(12), dv12 = new DataView(b12.buffer);
       dv12.setUint32(0, ns);
       dv12.setBigInt64(4, BigInt(sec));
-      writeExt(-1, b12);
+      writeExt(-1, b12, layout);
+    } else if(ns === 0 && sec >= 0 && sec < 4294967296){
+      var c4 = new Uint8Array(4);
+      new DataView(c4.buffer).setUint32(0, sec);
+      writeExt(-1, c4);
+    } else if(sec >= 0 && sec < 17179869184){ // sotto 2^34: forma a 64 bit
+      var c8 = new Uint8Array(8);
+      new DataView(c8.buffer).setBigUint64(0, (BigInt(ns) << 34n) | BigInt(sec));
+      writeExt(-1, c8);
+    } else {
+      var c12 = new Uint8Array(12), dvC12 = new DataView(c12.buffer);
+      dvC12.setUint32(0, ns);
+      dvC12.setBigInt64(4, BigInt(sec));
+      writeExt(-1, c12);
     }
   }
-  function write(v){
+  function write(v, layout){
     if(v === null || v === undefined){ byte(0xc0); return; }
     if(v === false){ byte(0xc2); return; }
     if(v === true){ byte(0xc3); return; }
@@ -1351,26 +1422,41 @@ function encodeMsgPack(rootValue){
       if(v.is32){ byte(0xca); f32(v.v); } else { byte(0xcb); f64(v.v); }
       return;
     }
-    if(v instanceof BinVal){ writeBin(v.bytes); return; }
-    if(v instanceof ExtVal){ writeExt(v.code, v.bytes); return; }
-    if(v instanceof TimestampVal){ writeTimestamp(v); return; }
-    if(typeof v === "bigint"){ writeInt(v); return; }
+    if(v instanceof BinVal){ writeBin(v.bytes, layout); return; }
+    if(v instanceof ExtVal){ writeExt(v.code, v.bytes, layout); return; }
+    if(v instanceof TimestampVal){ writeTimestamp(v, layout); return; }
+    if(typeof v === "bigint"){ writeInt(v, layout); return; }
     if(typeof v === "number"){
-      if(Number.isInteger(v)) writeInt(v);
+      if(Number.isInteger(v)) writeInt(v, layout);
       else { byte(0xcb); f64(v); }
       return;
     }
-    if(typeof v === "string"){ writeString(v); return; }
+    if(typeof v === "string"){ writeString(v, layout); return; }
     if(Array.isArray(v)){
-      writeLen(0x90, 15, null, 0xdc, 0xdd, v.length);
-      v.forEach(write);
+      var children = layout && layout.children && layout.children.length === v.length
+        ? layout.children : null;
+      writeLen(0x90, 0xf0, 15, null, 0xdc, 0xdd, v.length, children ? layout : null);
+      v.forEach(function(item, i){ write(item, children ? children[i] : null); });
       return;
     }
     var keys = Object.keys(v);
-    writeLen(0x80, 15, null, 0xde, 0xdf, keys.length);
-    keys.forEach(function(k){ writeString(k); write(v[k]); });
+    // L'ordine originale delle chiavi si conserva anche quando sono
+    // numeri scritti come testo ("10", "1", "2"...), che un oggetto
+    // JavaScript riordinerebbe da solo.
+    var entries = layout && layout.entries && layout.entries.length === keys.length &&
+      new Set(layout.entries.map(function(entry){ return entry.key; })).size === keys.length &&
+      layout.entries.every(function(entry){
+        return Object.prototype.hasOwnProperty.call(v, entry.key);
+      }) ? layout.entries : null;
+    var orderedKeys = entries ? entries.map(function(entry){ return entry.key; }) : keys;
+    writeLen(0x80, 0xf0, 15, null, 0xde, 0xdf, keys.length, entries ? layout : null);
+    orderedKeys.forEach(function(k, i){
+      writeString(k, entries ? entries[i].keyLayout : null);
+      write(v[k], entries ? entries[i].valueLayout : null);
+    });
   }
-  write(rootValue);
+  write(rootValue, layout);
+  if(trailingBytes && trailingBytes.length) chunks.push(trailingBytes);
   var total = 0;
   chunks.forEach(function(c){ total += typeof c === "number" ? 1 : c.length; });
   var out = new Uint8Array(total), off = 0;
@@ -1392,7 +1478,8 @@ if(typeof document !== "undefined" && document.getElementById("slot")){
   var pathbar = document.getElementById("pathbar");
   var pathval = document.getElementById("pathval");
   var root = null, fileName = "", baseStats = "", sourceKind = "";
-  var originalRoot = null, editTargets = [], undoStack = [], editingLeaf = null;
+  var originalRoot = null, originalLayout = null, originalTrailingBytes = null;
+  var editTargets = [], undoStack = [], editingLeaf = null;
   var onlyModified = false;
   var undoBtn = document.getElementById("undo");
   var onlyModBtn = document.getElementById("onlymod");
@@ -1591,7 +1678,7 @@ if(typeof document !== "undefined" && document.getElementById("slot")){
     try{
       var buf = await f.arrayBuffer();
       var bytes = new Uint8Array(buf);
-      var trailing = 0, warnings = [];
+      var trailing = 0, warnings = [], loadedLayout = null, loadedTrailingBytes = null;
       var isXML = /\.xml$/i.test(f.name);
       var isBin = /\.(bin|msgpack)$/i.test(f.name);
       if(!isXML && !isBin){
@@ -1606,6 +1693,7 @@ if(typeof document !== "undefined" && document.getElementById("slot")){
         try{
           var dec = decodeMsgPack(bytes);
           root = dec.value; trailing = dec.trailing; sourceKind = "bin";
+          loadedLayout = dec.layout; loadedTrailingBytes = dec.trailingBytes;
         }catch(e1){
           try{
             root = JSON.parse(new TextDecoder("utf-8").decode(bytes));
@@ -1623,6 +1711,8 @@ if(typeof document !== "undefined" && document.getElementById("slot")){
       lastWarnings = warnings;
       baseStats = buildBaseStats();
       originalRoot = cloneValue(root);
+      originalLayout = loadedLayout;
+      originalTrailingBytes = loadedTrailingBytes;
       undoStack = [];
       onlyModified = false;
       qEl.value = "";
@@ -1632,7 +1722,8 @@ if(typeof document !== "undefined" && document.getElementById("slot")){
       setEnabled(true);
       showTree();
     }catch(e){
-      root = null; sourceKind = ""; originalRoot = null; undoStack = [];
+      root = null; sourceKind = ""; originalRoot = null;
+      originalLayout = null; originalTrailingBytes = null; undoStack = [];
       onlyModified = false;
       onlyModBtn.setAttribute("aria-pressed", "false");
       onlyModBtn.textContent = t("onlyModified");
@@ -1840,7 +1931,7 @@ if(typeof document !== "undefined" && document.getElementById("slot")){
   document.getElementById("downloadbin").addEventListener("click", function(){
     if(root === null) return;
     try{
-      var bytes = encodeMsgPack(root);
+      var bytes = encodeMsgPack(root, originalLayout, originalTrailingBytes);
       // Con modifiche fatte qui dentro il nome dice "-modificato"; da un
       // .bin senza modifiche "-ricostruito", per non confonderlo con
       // l'originale; da XML prende il nome dell'XML.
