@@ -1,0 +1,1874 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<!-- Icona della scheda del browser (E2): dischetto bianco su quadrato
+     grigio scuro, etichetta grigia con linea rosso morbido; incorporata
+     nel file (nessuna risorsa esterna da caricare). -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232f2f2f'/%3E%3Cpath d='M15 11h23l11 11v31H15z' fill='%23ffffff'/%3E%3Crect x='23' y='11' width='17' height='15' fill='%232f2f2f'/%3E%3Crect x='21' y='35' width='22' height='18' fill='%238c8c8c'/%3E%3Crect x='25' y='39' width='14' height='3.5' fill='%23d95f5f'/%3E%3C/svg%3E">
+<title>Savegame Editor</title>
+<style>
+  :root{
+    --bg:#f1f1f1; --glow:#dedede; --card:#ffffff; --card2:#e9e9e9; --ink:#232323; --muted:#5c5c5c;
+    --accent:#545454; --accent-ink:#ffffff; --line:#d3d3d3; --ok:#d95f5f; --err:#b23c3c;
+    --tag:#3d3d3d; --attr:#7a7a7a; --num:#1756c2; --str:#177a52; --bool:#c25e10;
+    --null:#8a8a8a; --bin:#b03a7a; --hit:#f9e3e3; --sel:#f3d2d2; --guide:#cccccc;
+    --sel-strong:#d95f5f; --sel-ink:#a83a3a;
+    --shadow:0 1px 3px rgba(0,0,0,.12);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#151515; --glow:#2d2d2d; --card:#202020; --card2:#2a2a2a; --ink:#f2f2f2; --muted:#bababa;
+      --accent:#cfcfcf; --accent-ink:#1c1c1c; --line:#3c3c3c; --ok:#e08a8a; --err:#f09a9a;
+      --tag:#e6e6e6; --attr:#a6a6a6; --num:#7db4ff; --str:#6ee7b7; --bool:#ffb26e;
+      --null:#9a9a9a; --bin:#ff9ecb; --hit:#3d2626; --sel:#543030; --guide:#3c3c3c;
+      --sel-strong:#d95f5f; --sel-ink:#f0a8a8;
+      --shadow:none;
+    }
+  }
+  *{box-sizing:border-box}
+  ::selection{background:var(--sel);color:var(--ink)}
+  html{min-height:100%;background:var(--bg)}
+  /* Stesso sfondo del comparatore: gradiente grigio unico e continuo,
+     ancorato alla finestra (fixed) e mai ripetuto, anche con elenchi
+     lunghi; sotto resta il colore di base uniforme. */
+  body{
+    margin:0; min-height:100vh; min-height:100dvh;
+    background:radial-gradient(900px 500px at 80% -10%,var(--glow),transparent),var(--bg);
+    background-repeat:no-repeat; background-attachment:fixed;
+    color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    padding:20px 16px calc(20px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+  }
+  main{max-width:980px;margin:0 auto}
+  /* Icona E2 nel titolo, come l'icona C3 nel comparatore: 34px,
+     10px dal testo, centrata verticalmente con il titolo. Il margine
+     superiore resta 2px (12px dai controlli con il gap della topbar). */
+  h1{display:flex;align-items:center;gap:10px;font-size:25px;margin:2px 0 6px;line-height:1.2}
+  .title-icon{width:34px;height:34px;flex:none}
+  .title-text{min-width:0;overflow-wrap:break-word}
+  .topbar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between}
+  .topbar h1{flex:1 1 100%;order:3}
+  /* Torna al menu: collegamento normale, nella stessa scheda, al file
+     index.html che sta nella stessa cartella. */
+  /* Tasto indietro e tendina lingua condividono la stessa altezza (40px)
+     e lo stesso centro verticale: bordi superiore e inferiore allineati. */
+  .backlink{
+    display:inline-flex;align-items:center;align-self:center;
+    height:40px;min-height:40px;padding:10px 18px;
+    background:var(--card);color:var(--ink);border:1px solid var(--line);
+    border-radius:999px;font-size:14.5px;font-weight:600;line-height:1.2;
+    text-decoration:none;white-space:nowrap;
+  }
+  .backlink:hover{border-color:var(--sel-strong)}
+  .backlink:focus-visible{outline:2px solid var(--sel-strong);outline-offset:2px}
+  .langwrap{
+    position:relative;flex:none;order:2;align-self:center;
+    display:flex;align-items:center;height:40px;
+  }
+  /* Dimensioni copiate dal selettore lingua del comparatore: pillola
+     alta 40px, padding 10px 18px, testo 14.5px semibold con line-height
+     1.2 e freccia da 12px staccata dal nome di 8px (18px di padding
+     destro + freccia da 12px + 8px = i 38px a destra del comparatore). */
+  .langbtn{
+    display:inline-flex;align-items:center;gap:8px;
+    height:40px;min-height:40px;padding:10px 18px;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    font-size:14.5px;font-weight:600;line-height:1.2;
+  }
+  /* Come la tendina del comparatore, la larghezza è quella del nome più
+     lungo (Italiano): il pulsante non cambia misura cambiando lingua. */
+  .langlabel{display:grid}
+  .langlabel>*{grid-area:1/1}
+  .langsizer{visibility:hidden}
+  .langbtn .chev{
+    color:var(--muted);font-size:12px;width:12px;height:12px;
+    line-height:12px;text-align:center;flex:none;
+  }
+  .langmenu{
+    position:absolute;right:0;top:calc(100% + 6px);z-index:20;min-width:196px;
+    background:var(--card);border:1px solid var(--line);border-radius:14px;
+    box-shadow:0 10px 28px rgba(0,0,0,.20);padding:6px;
+  }
+  .langmenu[hidden]{display:none}
+  .langmenu button{
+    display:flex;align-items:center;gap:10px;width:100%;background:transparent;
+    color:var(--ink);border-radius:9px;padding:10px 12px;font-weight:600;text-align:left;
+    font-size:14.5px;line-height:1.2;
+  }
+  .langmenu button:hover,.langmenu button:focus-visible{background:var(--card2);outline:none}
+  .langmenu button[aria-selected="true"]{background:var(--sel)}
+  .langmenu .check{margin-left:auto;color:var(--sel-ink);font-weight:700}
+  p.sub{color:var(--muted);margin:0 0 18px;line-height:1.5}
+  .slot{
+    background:var(--card);border:1.5px dashed var(--line);border-radius:16px;
+    padding:22px 18px;text-align:center;cursor:pointer;box-shadow:var(--shadow);
+    transition:border-color .15s,background .15s; min-height:44px;
+  }
+  .slot:hover,.slot.over,.slot:focus-visible{border-color:var(--sel-strong);background:var(--card2);outline:none}
+  .slot b{display:block;font-size:17px;margin-bottom:4px}
+  .slot span{color:var(--muted);font-size:13.5px;word-break:break-all;line-height:1.45}
+  .slot.full{border-style:solid;border-color:var(--ok)}
+  .bar{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:16px 0 10px}
+  /* I due tasti di download restano sempre sulla stessa riga, anche con
+     le etichette inglesi più lunghe: al massimo vanno a capo insieme. */
+  .download-group{display:flex;flex-wrap:nowrap;gap:9px;flex:none;max-width:100%}
+  .download-group button{white-space:nowrap}
+  button{
+    background:var(--accent);color:var(--accent-ink);border:0;border-radius:999px;
+    padding:10px 18px;font-weight:700;font-size:14.5px;cursor:pointer;min-height:40px;
+    font-family:inherit;
+  }
+  button:disabled{opacity:.4;cursor:default}
+  button.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line);font-weight:600}
+  button.ghost:not(:disabled):hover{border-color:var(--sel-strong)}
+  button.ghost[aria-pressed="true"]{background:var(--sel);color:var(--sel-ink);border-color:var(--sel-strong)}
+  input[type=search]{
+    flex:1 1 200px;background:var(--card);border:1px solid var(--line);border-radius:999px;
+    color:var(--ink);padding:10px 16px;font-size:14.5px;min-height:40px;font-family:inherit;
+  }
+  input[type=search]:focus{outline:2px solid var(--sel-strong);outline-offset:1px}
+  #stats{color:var(--muted);margin:4px 0 10px;line-height:1.55;font-size:14.5px}
+  #stats b{color:var(--ink)}
+  #stats .err{color:var(--err)}
+  #pathbar{
+    position:sticky;top:8px;z-index:5;display:none;align-items:center;gap:10px;
+    background:var(--card2);border:1px solid var(--line);border-radius:12px;
+    padding:8px 8px 8px 14px;margin:0 0 10px;box-shadow:var(--shadow);
+  }
+  #pathbar.show{display:flex}
+  #pathbar .lbl{color:var(--muted);font-size:13px;flex:none}
+  #pathval{
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13.5px;
+    word-break:break-all;flex:1;line-height:1.4;
+  }
+  #copypath{flex:none;padding:7px 14px;min-height:36px;font-size:13.5px}
+  .panel{
+    background:var(--card);border:1px solid var(--line);border-radius:16px;
+    box-shadow:var(--shadow);padding:14px 10px 14px 14px;
+  }
+  .empty{padding:26px 16px;text-align:center;color:var(--muted);line-height:1.6}
+  .empty .demo{max-width:430px;margin:14px auto 0;text-align:left}
+  .demo .dbox{
+    border:1px solid var(--line);border-radius:12px;padding:7px 10px 9px;margin:6px 0;
+    background:color-mix(in srgb,var(--accent) 5%,var(--card));
+  }
+  .demo .dbox .dbox{background:var(--card)}
+  .demo .dbox .dbox .dbox{background:color-mix(in srgb,var(--accent) 8%,var(--card))}
+  .demo .dkey{
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-weight:700;color:var(--tag);font-size:13.5px;
+  }
+  .demo .dkids{margin-left:14px}
+  .demo .dleaf{
+    display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin:6px 0;
+    border:1px solid var(--line);border-radius:9px;padding:6px 9px;background:var(--card);
+  }
+  .demo .dval{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--num);font-size:13.5px}
+  .demo .dtype{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 7px}
+  /* ---- Valori inscatolati, senza tag ---- */
+  #tree{font-size:14px;line-height:1.45;word-break:break-word}
+  #tree .node{
+    border:1px solid var(--line);border-radius:12px;
+    padding:5px 8px 7px;margin:6px 0;background:var(--card);
+  }
+  #tree .node.d0{background:color-mix(in srgb,var(--accent) 5%,var(--card))}
+  #tree .node.d2{background:color-mix(in srgb,var(--accent) 8%,var(--card))}
+  #tree summary{
+    display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;
+    cursor:pointer;list-style:none;border-radius:8px;padding:4px 6px;
+  }
+  #tree summary::-webkit-details-marker{display:none}
+  #tree summary::before{
+    content:"▸";flex:none;color:var(--muted);font-size:11px;transition:transform .12s;
+  }
+  #tree details[open]>summary::before{transform:rotate(90deg)}
+  #tree summary:hover{background:var(--card2)}
+  #tree .kids{margin:2px 0 2px 16px}
+  #tree .key{
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    color:var(--tag);font-weight:700;font-size:13.5px;word-break:break-all;
+  }
+  #tree .meta{color:var(--muted);font-size:12px}
+  #tree .dots{color:var(--muted)}
+  #tree details:not([open]) .onlyclosed{display:inline}
+  #tree details[open] .onlyclosed{display:none}
+  #tree .leaf{
+    display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 9px;
+    border:1px solid var(--line);border-radius:9px;background:var(--card);
+    padding:6px 9px;margin:5px 0;cursor:pointer;
+  }
+  #tree .leaf:hover{border-color:var(--sel-strong)}
+  #tree summary:focus-visible{outline:2px solid var(--sel-strong);outline-offset:1px}
+  #tree .val{
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:13.5px;word-break:break-all;white-space:pre-wrap;
+  }
+  #tree .type{
+    font-size:11px;color:var(--muted);border:1px solid var(--line);
+    border-radius:999px;padding:1px 7px;flex:none;
+  }
+  #tree .emptybox{color:var(--muted);font-size:12.5px;padding:4px 6px;font-style:italic}
+  #tree .v-num{color:var(--num)}
+  #tree .v-str{color:var(--str)}
+  #tree .v-bool{color:var(--bool);font-weight:600}
+  #tree .v-null{color:var(--null);font-style:italic}
+  #tree .v-bin{color:var(--bin)}
+  #tree .hit>summary{background:var(--hit)}
+  #tree .leaf.hit{background:var(--hit)}
+  #tree .sel>summary{background:var(--sel)}
+  #tree .leaf.sel{background:var(--sel);border-color:var(--sel-strong)}
+  #tree .leaf.edited{border-color:color-mix(in srgb,var(--sel-strong) 60%,var(--line))}
+  #tree .editbtn{
+    margin-left:auto;padding:2px 10px;min-height:28px;border-radius:999px;
+    background:var(--card2);color:var(--muted);border:1px solid var(--line);
+    font-size:13px;font-weight:600;vertical-align:middle;
+  }
+  #tree .editbtn:hover{color:var(--sel-ink);border-color:var(--sel-strong)}
+  #tree .modbadge{
+    color:var(--sel-ink);font-size:11.5px;font-weight:700;vertical-align:middle;
+  }
+  #tree .leaf.editing{display:block;cursor:default}
+  .editor{
+    background:var(--card2);border:1px solid var(--line);border-radius:12px;
+    padding:12px;margin:2px 0;line-height:1.45;
+  }
+  .editor .edpath{
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12.5px;color:var(--muted);word-break:break-all;
+  }
+  .editor .edrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px;align-items:stretch}
+  .editor input[type=text],.editor textarea{
+    background:var(--card);border:1px solid var(--line);border-radius:10px;
+    color:var(--ink);padding:9px 11px;font-size:14px;min-height:42px;font-family:inherit;
+  }
+  .editor input[type=text],.editor textarea{
+    flex:1 1 190px;min-width:0;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13.5px;
+  }
+  .editor textarea{flex-basis:100%;resize:vertical}
+  .editor input:focus,.editor textarea:focus{
+    outline:2px solid var(--sel-strong);outline-offset:1px;
+  }
+  .editor button{padding:8px 16px;min-height:42px}
+  .editor .edhint{color:var(--muted);font-size:12.5px;margin-top:8px}
+  .editor .ederr{color:var(--err);font-size:13px;margin-top:8px;display:none}
+  .editor .ederr.show{display:block}
+  footer{color:var(--muted);font-size:13px;margin-top:16px;line-height:1.55}
+  .signature{color:var(--muted);font-size:12.5px;margin-top:30px;line-height:1.5;text-align:center}
+  @media (max-width:640px){
+    .title-icon{width:30px;height:30px}
+  }
+  @media (max-width:560px){
+    body{padding-left:10px;padding-right:10px}
+    h1{font-size:22px}
+    #tree{font-size:13px}
+    #tree .key,#tree .val{font-size:12.5px}
+    #tree .kids{margin-left:9px}
+    #tree .node{padding:4px 5px 6px}
+    .demo .dkids{margin-left:9px}
+    .panel{padding:10px 8px}
+    button{padding:10px 14px}
+  }
+  @media (max-width:340px){
+    .download-group button{padding:10px;font-size:13.5px}
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="topbar">
+    <a class="backlink" href="index.html?lang=en">← Savegame Tools</a>
+    <h1><svg class="title-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect width="64" height="64" rx="14" fill="#2f2f2f"/><path d="M15 11h23l11 11v31H15z" fill="#ffffff"/><rect x="23" y="11" width="17" height="15" fill="#2f2f2f"/><rect x="21" y="35" width="22" height="18" fill="#8c8c8c"/><rect x="25" y="39" width="14" height="3.5" fill="#d95f5f"/></svg><span class="title-text" data-i18n="title">Savegame Editor</span></h1>
+    <div class="langwrap">
+      <button type="button" class="ghost langbtn" id="langbtn" aria-haspopup="listbox" aria-expanded="false" aria-label="Display language">
+        <span class="langlabel"><span id="langname">English</span><span class="langsizer" aria-hidden="true">Italiano</span></span><span class="chev" aria-hidden="true">▾</span>
+      </button>
+      <div class="langmenu" id="langmenu" role="listbox" aria-label="Display language" hidden></div>
+    </div>
+  </div>
+  <p class="sub" data-i18n-html="sub">Carica un file <b>.bin</b> in formato MessagePack e vedrai <b>tutti i suoi campi inscatolati</b> uno dentro l’altro. Ogni scatola si apre e si chiude, e accanto a ogni valore trovi il suo tipo.<br>Tocca <b>✎</b> per <b>modificare un valore direttamente</b> qui dentro, poi scarica il <b>.bin</b> aggiornato. Se ti serve, puoi scaricare o ricaricare un file <b>.xml</b> leggibile.</p>
+
+  <div class="slot" id="slot" role="button" tabindex="0" data-i18n-aria="slotAria" aria-label="Scegli il file di salvataggio o il file XML">
+    <b data-i18n="slotTitle">Salvataggio (.bin) o XML (.xml)</b>
+    <span id="slotsub">Tocca per scegliere il file, o trascinalo qui</span>
+  </div>
+  <input type="file" id="file" accept=".bin,.msgpack,.xml,.json,application/octet-stream,text/xml,application/xml" hidden>
+
+  <div class="bar">
+    <input type="search" id="q" data-i18n-ph="searchPh" placeholder="Cerca un campo o un valore" disabled>
+    <button class="ghost" id="expand" data-i18n="expand" disabled>Espandi tutto</button>
+    <button class="ghost" id="collapse" data-i18n="collapse" disabled>Chiudi tutto</button>
+    <button class="ghost" id="reset" data-i18n="reset" disabled>Vista iniziale</button>
+    <button class="ghost" id="onlymod" data-i18n="onlyModified" data-i18n-title="onlyModifiedTitle" disabled aria-pressed="false" title="Mostra solo i campi che hai modificato, con le scatole che li contengono">Solo modificati</button>
+    <button class="ghost" id="undo" data-i18n="undo" data-i18n-title="undoTitle" disabled title="Riporta l’ultimo valore modificato a com’era">Annulla modifica</button>
+    <span class="download-group">
+      <button id="downloadbin" data-i18n="downloadBin" disabled>Scarica .bin</button>
+      <button class="ghost" id="download" data-i18n="downloadXml" disabled>Scarica .xml</button>
+    </span>
+  </div>
+
+  <div id="stats"></div>
+
+  <div id="pathbar">
+    <span class="lbl" data-i18n="pathLabel">Percorso</span>
+    <span id="pathval">Tocca un campo per vedere il suo percorso completo</span>
+    <button class="ghost" id="copypath" data-i18n="copy">Copia</button>
+  </div>
+
+  <div class="panel">
+    <div class="empty" id="empty">
+      <span data-i18n="emptyText">Nessun salvataggio caricato. Quando lo carichi, i campi appariranno inscatolati così:</span>
+      <div class="demo" aria-hidden="true">
+        <div class="dbox"><span class="dkey">data</span>
+          <div class="dkids"><div class="dbox"><span class="dkey">player</span>
+            <div class="dkids"><div class="dleaf"><span class="dkey">deaths_count</span><span class="dval">0</span><span class="dtype" data-i18n="type_intero">intero</span></div></div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+    <div id="tree" hidden></div>
+  </div>
+
+  <footer data-i18n-html="footer">Caricare un file non lo modifica mai: il nuovo file nasce solo quando premi <b>Scarica .bin</b> o <b>Scarica .xml</b>. I valori cambiati con <b>✎</b> sono contrassegnati come <b>modificato</b> e finiscono nel file scaricato. Con <b>Annulla modifica</b> puoi tornare indietro un passo alla volta, e con <b>Solo modificati</b> vedi soltanto i campi che hai cambiato, dentro le loro scatole.<br><br>I numeri con il punto decimale (es. <b>1.0</b>) sono valori decimali, quelli senza (es. <b>1</b>) sono interi. Nelle liste gli elementi sono numerati da zero: <b>[5]</b> è il sesto elemento.<br>Nomi dei contenitori e valori sono quelli scritti nel file, senza traduzioni né conversioni, e i dati binari si vedono byte per byte in esadecimale. Anche i <b>tipi non sono dedotti</b>: nel MessagePack ogni valore è preceduto da un byte marcatore che dichiara che tipo è (intero, decimale, testo, lista…), e lo strumento legge quello: in modifica il tipo resta quindi quello del file e si cambia solo il valore.</footer>
+  <div class="signature" data-i18n="signature">Made by Værkor</div>
+</main>
+
+<script>
+
+// ---- Lingua di visualizzazione ----
+// Si traduce solo l'interfaccia: nomi dei contenitori e valori restano
+// esattamente come sono scritti nel file, in qualsiasi lingua.
+// Le lingue sono elencate in ordine alfabetico, con il solo nome;
+// per ora ci sono solo inglese e italiano, e la lingua di default è English.
+var LANGUAGES = [
+  { code: "en", name: "English" },
+  { code: "it", name: "Italiano" }
+].sort(function(a, b){ return a.name.localeCompare(b.name); });
+var LANG = "en";
+var STRINGS = {
+  it: {
+    title: "Editor Salvataggio",
+    sub: "Carica un file <b>.bin</b> in formato MessagePack e vedrai <b>tutti i suoi campi inscatolati</b> uno dentro l’altro. Ogni scatola si apre e si chiude, e accanto a ogni valore trovi il suo tipo.<br>Tocca <b>✎</b> per <b>modificare un valore direttamente</b> qui dentro, poi scarica il <b>.bin</b> aggiornato. Se ti serve, puoi scaricare o ricaricare un file <b>.xml</b> leggibile.",
+    footer: "Caricare un file non lo modifica mai: il nuovo file nasce solo quando premi <b>Scarica .bin</b> o <b>Scarica .xml</b>. I valori cambiati con <b>✎</b> sono contrassegnati come <b>modificato</b> e finiscono nel file scaricato. Con <b>Annulla modifica</b> puoi tornare indietro un passo alla volta, e con <b>Solo modificati</b> vedi soltanto i campi che hai cambiato, dentro le loro scatole.<br><br>I numeri con il punto decimale (es. <b>1.0</b>) sono valori decimali, quelli senza (es. <b>1</b>) sono interi. Nelle liste gli elementi sono numerati da zero: <b>[5]</b> è il sesto elemento.<br>Nomi dei contenitori e valori sono quelli scritti nel file, senza traduzioni né conversioni, e i dati binari si vedono byte per byte in esadecimale. Anche i <b>tipi non sono dedotti</b>: nel MessagePack ogni valore è preceduto da un byte marcatore che dichiara che tipo è (intero, decimale, testo, lista…), e lo strumento legge quello: in modifica il tipo resta quindi quello del file e si cambia solo il valore.",
+    signature: "Realizzato da Værkor",
+    langLabel: "Lingua di visualizzazione",
+    slotAria: "Scegli il file di salvataggio o il file XML",
+    slotTitle: "Salvataggio (.bin) o XML (.xml)",
+    slotHint: "Tocca per scegliere il file, o trascinalo qui",
+    slotLoaded: "{name} · {kb} KB — tocca per cambiarlo",
+    searchPh: "Cerca un campo o un valore",
+    expand: "Espandi tutto",
+    collapse: "Chiudi tutto",
+    reset: "Vista iniziale",
+    onlyModified: "Solo modificati",
+    onlyModifiedTitle: "Mostra solo i campi che hai modificato, con le scatole che li contengono",
+    undo: "Annulla modifica",
+    undoTitle: "Riporta l’ultimo valore modificato a com’era",
+    downloadBin: "Scarica .bin",
+    downloadXml: "Scarica .xml",
+    pathLabel: "Percorso",
+    pathPlaceholder: "Tocca un campo per vedere il suo percorso completo",
+    rootLabel: "(radice)",
+    rootWord: "radice",
+    copy: "Copia",
+    copied: "Copiato",
+    emptyText: "Nessun salvataggio caricato. Quando lo carichi, i campi appariranno inscatolati così:",
+    type_intero: "intero", type_decimale: "decimale", type_stringa: "stringa",
+    type_booleano: "booleano", type_nullo: "nullo", type_binario: "binario",
+    type_ext: "ext", type_timestamp: "timestamp", type_lista: "lista",
+    type_oggetto: "oggetto",
+    listWord: "lista", itemOne: "elemento", itemMany: "elementi",
+    fieldOne: "campo", fieldMany: "campi",
+    emptyList: "lista vuota", noFields: "nessun campo",
+    modifiedBadge: "modificato",
+    editValueTitle: "Modifica valore",
+    editValueAria: "Modifica il valore di {path}",
+    statsLine: "<b>{fields}</b> campi in tutto · <b>{containers}</b> scatole (oggetti e liste) · <b>{leaves}</b> valori · profondità massima <b>{depth}</b>",
+    statsXml: " · <b>XML letto: premi «Scarica .bin» per ottenere il salvataggio</b>",
+    statsTrailing: " · nota: {n} byte extra dopo la fine dei dati",
+    statsWarnings: " · avvisi: {list}",
+    statsWarningsMore: " (e altri {n})",
+    searchStats: " · ricerca “{q}”: <b>{n}</b> {word}",
+    matchOne: "corrispondenza", matchMany: "corrispondenze",
+    filterActive: " · <b>filtro attivo: solo campi modificati</b>",
+    editsStats: " · <b>{n}</b> {word} — scarica il .bin o l’XML per salvarli",
+    editOne: "valore modificato", editMany: "valori modificati",
+    noMatchModifiedQ: "Nessun campo modificato corrisponde a “{q}”.",
+    noModified: "Nessun campo modificato: cambia un valore con ✎ e comparirà qui. Premi di nuovo «Solo modificati» per rivedere tutto.",
+    noMatchQ: "Nessun campo corrisponde a “{q}”.",
+    loadError: "Non riesco a leggere questo file: {msg}. Controlla che sia un salvataggio MessagePack (.bin) o un XML esportato da qui.",
+    binError: "Non riesco a creare il .bin: {msg}",
+    defaultStem: "salvataggio",
+    suffixModified: "-modificato",
+    suffixRebuilt: "-ricostruito",
+    editorType: "{path} · tipo: {type}",
+    newValueAria: "Nuovo valore di {path}",
+    save: "Salva",
+    cancel: "Annulla",
+    hint_intero: "Numero intero, senza virgola. Es. 1500",
+    hint_decimale: "Numero con la virgola o il punto. Es. 1,5 oppure 1.5 — resta decimale anche se scrivi 2,0",
+    hint_stringa: "Testo libero, salvato così com’è.",
+    hint_booleano: "Scrivi true (vero) o false (falso).",
+    hint_nullo: "Valore vuoto (null).",
+    hint_binario: "Byte in esadecimale, come sono scritti nel file. Es. DEADBEEF",
+    hint_timestamp: "Solo il timestamp, come è scritto nel file: secondi, con i nanosecondi dopo il punto se ci sono. Es. 1760000000",
+    hint_ext: "Byte in esadecimale, come sono scritti nel file; il codice ext resta quello attuale.",
+    nullEditError: "per un valore nullo scrivi null (o lascia vuoto)",
+    whereField: "campo \"{path}\"",
+    whereRoot: "radice",
+    whereAttr: "attributo \"{name}\"",
+    whereText: "testo di <{tag}>",
+    errTruncated: "file troncato o non MessagePack",
+    errUnknownByte: "byte MessagePack non riconosciuto: 0x{hex}",
+    errAmp: "carattere & non valido in {where} (scrivilo come &amp;)",
+    errEntity: "entità numerica non valida in {where}",
+    errDeclUnclosed: "dichiarazione <? ... ?> non chiusa (posizione {pos})",
+    errCommentUnclosed: "commento non chiuso (posizione {pos})",
+    errBadName: "nome di tag o attributo non valido (posizione {pos})",
+    errTagUnclosed: "tag <{tag}> non chiuso (posizione {pos})",
+    errAttrNoValue: "attributo \"{name}\" senza valore in <{tag}> (posizione {pos})",
+    errAttrNoQuotes: "valore dell'attributo \"{name}\" senza virgolette (posizione {pos})",
+    errAttrQuotesUnclosed: "virgolette non chiuse per l'attributo \"{name}\" (posizione {pos})",
+    errAttrRepeated: "attributo \"{name}\" ripetuto in <{tag}> (posizione {pos})",
+    errMissingClose: "manca il tag di chiusura </{tag}> (posizione {pos})",
+    errCloseMalformed: "tag di chiusura </{tag}> malformato (posizione {pos})",
+    errCloseMismatch: "tag di chiusura </{close}> al posto di </{tag}> (posizione {pos})",
+    errCdataUnclosed: "sezione CDATA non chiusa (posizione {pos})",
+    errPiUnclosed: "istruzione <? ... ?> non chiusa (posizione {pos})",
+    errNotXml: "non sembra un file XML (posizione {pos})",
+    errExtraContent: "contenuto extra dopo la fine dell'XML (posizione {pos})",
+    errBase64: "dati base64 non validi in {where}",
+    errHex: "dati esadecimali non validi in {where} (servono coppie di cifre 0-9 A-F, una per byte)",
+    errTimestampTooBig: "timestamp troppo grande in {where}: \"{value}\"",
+    errTimestampUnknown: "timestamp non riconosciuto in {where}: \"{value}\" (scrivi solo il timestamp, es. 1760000000)",
+    errIntInvalid: "valore intero non valido in {where}: \"{value}\"",
+    errIntTooBig: "intero troppo grande in {where}",
+    errDecimalInvalid: "valore decimale non valido in {where}: \"{value}\"",
+    errBoolInvalid: "valore booleano non valido in {where}: \"{value}\" (usa true o false)",
+    warnNullText: "testo ignorato nel {where} (tipo nullo)",
+    warnByteAttr: "attributo byte non aggiornato in {where}: uso i dati scritti ({n} byte)",
+    errExtCode: "codice ext mancante o non valido in {where}",
+    errUnknownType: "tipo \"{tipo}\" non riconosciuto in {where}",
+    warnUnknownAttr: "attributo \"{name}\" ignorato in {where}",
+    errDeclaredLeaf: "il {where} è dichiarato tipo=\"{tipo}\" ma contiene altri tag",
+    warnUnknownType: "tipo \"{tipo}\" sconosciuto in {where}: lo interpreto dal contenuto",
+    warnTextOutside: "testo fuori dai tag ignorato in {where}",
+    errInvalidIndex: "indice non valido (\"{idx}\") nella lista {where}",
+    warnIndexSequence: "indici non in sequenza nella lista {where}: ordino per indice",
+    warnRepeatedField: "campo \"{key}\" ripetuto in {where}: tengo l'ultimo",
+    errEncodeIntTooBig: "intero troppo grande per MessagePack: {value}"
+  },
+  en: {
+    title: "Savegame Editor",
+    sub: "Load a MessagePack <b>.bin</b> file and see <b>all its fields nested</b> inside one another. Each box opens and closes, and next to every value you’ll find its type.<br>Tap <b>✎</b> to <b>edit a value directly</b> here, then download the updated <b>.bin</b>. If you need, you can download or reload a readable <b>.xml</b> file.",
+    footer: "Loading a file never modifies it: the new file is only created when you press <b>Download .bin</b> or <b>Download .xml</b>. Values changed with <b>✎</b> are marked as <b>modified</b> and end up in the downloaded file. With <b>Undo edit</b> you can step back one change at a time, and with <b>Only modified</b> you see just the fields you changed, inside their boxes.<br><br>Numbers with a decimal point (e.g. <b>1.0</b>) are decimal values, those without (e.g. <b>1</b>) are integers. In lists, items are numbered from zero: <b>[5]</b> is the sixth item.<br>Container names and values are exactly as written in the file, with no translation or conversion, and binary data is shown byte by byte in hexadecimal. <b>Types are not guessed either</b>: in MessagePack every value is preceded by a marker byte that declares its type (integer, decimal, text, list…), and the tool reads that: when editing, the type therefore stays the one from the file and only the value changes.",
+    signature: "Made by Værkor",
+    langLabel: "Display language",
+    slotAria: "Choose the save file or the XML file",
+    slotTitle: "Save (.bin) or XML (.xml)",
+    slotHint: "Tap to choose the file, or drag it here",
+    slotLoaded: "{name} · {kb} KB — tap to change it",
+    searchPh: "Search for a field or a value",
+    expand: "Expand all",
+    collapse: "Collapse all",
+    reset: "Initial view",
+    onlyModified: "Only modified",
+    onlyModifiedTitle: "Show only the fields you changed, with the boxes that contain them",
+    undo: "Undo edit",
+    undoTitle: "Restore the last edited value to how it was",
+    downloadBin: "Download .bin",
+    downloadXml: "Download .xml",
+    pathLabel: "Path",
+    pathPlaceholder: "Tap a field to see its full path",
+    rootLabel: "(root)",
+    rootWord: "root",
+    copy: "Copy",
+    copied: "Copied",
+    emptyText: "No save loaded. When you load one, its fields will appear nested like this:",
+    type_intero: "integer", type_decimale: "decimal", type_stringa: "string",
+    type_booleano: "boolean", type_nullo: "null", type_binario: "binary",
+    type_ext: "ext", type_timestamp: "timestamp", type_lista: "list",
+    type_oggetto: "object",
+    listWord: "list", itemOne: "item", itemMany: "items",
+    fieldOne: "field", fieldMany: "fields",
+    emptyList: "empty list", noFields: "no fields",
+    modifiedBadge: "modified",
+    editValueTitle: "Edit value",
+    editValueAria: "Edit the value of {path}",
+    statsLine: "<b>{fields}</b> fields in total · <b>{containers}</b> boxes (objects and lists) · <b>{leaves}</b> values · maximum depth <b>{depth}</b>",
+    statsXml: " · <b>XML loaded: press “Download .bin” to get the save</b>",
+    statsTrailing: " · note: {n} extra bytes after the end of the data",
+    statsWarnings: " · warnings: {list}",
+    statsWarningsMore: " (and {n} more)",
+    searchStats: " · search “{q}”: <b>{n}</b> {word}",
+    matchOne: "match", matchMany: "matches",
+    filterActive: " · <b>filter on: only modified fields</b>",
+    editsStats: " · <b>{n}</b> {word} — download the .bin or the XML to save them",
+    editOne: "modified value", editMany: "modified values",
+    noMatchModifiedQ: "No modified field matches “{q}”.",
+    noModified: "No modified fields: change a value with ✎ and it will appear here. Press “Only modified” again to see everything.",
+    noMatchQ: "No field matches “{q}”.",
+    loadError: "I can’t read this file: {msg}. Make sure it is a MessagePack save (.bin) or an XML exported from here.",
+    binError: "I can’t create the .bin: {msg}",
+    defaultStem: "save",
+    suffixModified: "-modified",
+    suffixRebuilt: "-rebuilt",
+    editorType: "{path} · type: {type}",
+    newValueAria: "New value of {path}",
+    save: "Save",
+    cancel: "Cancel",
+    hint_intero: "Whole number, no decimal point. E.g. 1500",
+    hint_decimale: "Number with a decimal point or comma. E.g. 1.5 or 1,5 — it stays a decimal even if you write 2.0",
+    hint_stringa: "Free text, saved exactly as written.",
+    hint_booleano: "Write true or false.",
+    hint_nullo: "Empty value (null).",
+    hint_binario: "Bytes in hexadecimal, as written in the file. E.g. DEADBEEF",
+    hint_timestamp: "Just the timestamp, as written in the file: seconds, with nanoseconds after the point if present. E.g. 1760000000",
+    hint_ext: "Bytes in hexadecimal, as written in the file; the ext code stays as it is.",
+    nullEditError: "for a null value, write null (or leave it empty)",
+    whereField: "field \"{path}\"",
+    whereRoot: "root",
+    whereAttr: "attribute \"{name}\"",
+    whereText: "text of <{tag}>",
+    errTruncated: "file is truncated or not MessagePack",
+    errUnknownByte: "unrecognised MessagePack byte: 0x{hex}",
+    errAmp: "invalid & character in {where} (write it as &amp;)",
+    errEntity: "invalid numeric entity in {where}",
+    errDeclUnclosed: "unclosed <? ... ?> declaration (position {pos})",
+    errCommentUnclosed: "unclosed comment (position {pos})",
+    errBadName: "invalid tag or attribute name (position {pos})",
+    errTagUnclosed: "unclosed <{tag}> tag (position {pos})",
+    errAttrNoValue: "attribute \"{name}\" has no value in <{tag}> (position {pos})",
+    errAttrNoQuotes: "value of attribute \"{name}\" is not quoted (position {pos})",
+    errAttrQuotesUnclosed: "unclosed quotes for attribute \"{name}\" (position {pos})",
+    errAttrRepeated: "attribute \"{name}\" repeated in <{tag}> (position {pos})",
+    errMissingClose: "missing closing tag </{tag}> (position {pos})",
+    errCloseMalformed: "malformed closing tag </{tag}> (position {pos})",
+    errCloseMismatch: "closing tag </{close}> instead of </{tag}> (position {pos})",
+    errCdataUnclosed: "unclosed CDATA section (position {pos})",
+    errPiUnclosed: "unclosed <? ... ?> instruction (position {pos})",
+    errNotXml: "this does not look like an XML file (position {pos})",
+    errExtraContent: "extra content after the end of the XML (position {pos})",
+    errBase64: "invalid base64 data in {where}",
+    errHex: "invalid hexadecimal data in {where} (pairs of 0-9 A-F digits are needed, one pair per byte)",
+    errTimestampTooBig: "timestamp too large in {where}: \"{value}\"",
+    errTimestampUnknown: "unrecognised timestamp in {where}: \"{value}\" (write just the timestamp, e.g. 1760000000)",
+    errIntInvalid: "invalid integer value in {where}: \"{value}\"",
+    errIntTooBig: "integer too large in {where}",
+    errDecimalInvalid: "invalid decimal value in {where}: \"{value}\"",
+    errBoolInvalid: "invalid boolean value in {where}: \"{value}\" (use true or false)",
+    warnNullText: "text ignored in {where} (null type)",
+    warnByteAttr: "byte attribute not updated in {where}: using the written data ({n} bytes)",
+    errExtCode: "missing or invalid ext code in {where}",
+    errUnknownType: "unrecognised type \"{tipo}\" in {where}",
+    warnUnknownAttr: "attribute \"{name}\" ignored in {where}",
+    errDeclaredLeaf: "{where} is declared as tipo=\"{tipo}\" but contains other tags",
+    warnUnknownType: "unknown type \"{tipo}\" in {where}: interpreting it from its content",
+    warnTextOutside: "text outside the tags ignored in {where}",
+    errInvalidIndex: "invalid index (\"{idx}\") in list {where}",
+    warnIndexSequence: "indices out of sequence in list {where}: sorting by index",
+    warnRepeatedField: "field \"{key}\" repeated in {where}: keeping the last one",
+    errEncodeIntTooBig: "integer too large for MessagePack: {value}"
+  }
+};
+function t(key, vars){
+  var s = (STRINGS[LANG] && STRINGS[LANG][key]) || STRINGS.it[key] || key;
+  if(vars) Object.keys(vars).forEach(function(k){
+    s = s.split("{" + k + "}").join(String(vars[k]));
+  });
+  return s;
+}
+function setDisplayLanguage(code){ if(STRINGS[code]) LANG = code; }
+// Lingua ereditata dal menu: arrivando da index.html il
+// collegamento porta ?lang=en oppure ?lang=it, e l'editor si apre già in
+// quella lingua. Senza parametro (o con un valore non riconosciuto)
+// resta il default English.
+if(typeof location !== "undefined"){
+  var requestedLang = new URLSearchParams(location.search).get("lang");
+  if(requestedLang) setDisplayLanguage(requestedLang);
+}
+// Il tipo interno (e nell'XML) resta quello di sempre; qui si traduce solo
+// l'etichetta mostrata accanto al valore.
+function typeLabel(tipo){ return t("type_" + tipo); }
+
+// ---- Valori speciali: decimali, binari, timestamp ed ext restano distinguibili ----
+// Così l'XML esportato conserva il tipo esatto e il .bin ricostruito è fedele.
+function FloatVal(v, is32){ this.v = v; this.is32 = !!is32; }
+function BinVal(bytes){ this.bytes = bytes; }
+function ExtVal(code, bytes){ this.code = code; this.bytes = bytes; }
+function TimestampVal(sec, ns){ this.sec = sec; this.ns = ns; }
+
+// ---- Decoder MessagePack (sola lettura) ----
+function decodeMsgPack(bytes){
+  var pos = 0;
+  var dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  function need(n){ if(pos + n > bytes.length) throw new Error(t("errTruncated")); }
+  function str(n){
+    need(n);
+    var s = new TextDecoder("utf-8").decode(bytes.subarray(pos, pos + n));
+    pos += n; return s;
+  }
+  function bin(n){
+    need(n);
+    var b = bytes.slice(pos, pos + n);
+    pos += n; return new BinVal(b);
+  }
+  function ext(n){
+    need(n + 1);
+    var t = dv.getInt8(pos); pos += 1;
+    if(t === -1){ // timestamp MessagePack
+      if(n === 4){ var s4 = dv.getUint32(pos); pos += 4; return new TimestampVal(s4, 0); }
+      if(n === 8){
+        var hi = dv.getUint32(pos), lo = dv.getUint32(pos + 4); pos += 8;
+        return new TimestampVal((hi & 0x3) * 4294967296 + lo, hi >>> 2);
+      }
+      if(n === 12){
+        var ns = dv.getUint32(pos), s12 = Number(dv.getBigInt64(pos + 4)); pos += 12;
+        return new TimestampVal(s12, ns);
+      }
+    }
+    need(n);
+    var b = bytes.slice(pos, pos + n);
+    pos += n; return new ExtVal(t, b);
+  }
+  function arr(n){ var a = []; for(var i = 0; i < n; i++) a.push(read()); return a; }
+  function map(n){
+    var o = {};
+    for(var i = 0; i < n; i++){ var k = read(); o[String(k)] = read(); }
+    return o;
+  }
+  function read(){
+    need(1);
+    var b = bytes[pos++];
+    if(b <= 0x7f) return b;
+    if(b >= 0xe0) return b - 0x100;
+    if((b & 0xf0) === 0x80) return map(b & 0x0f);
+    if((b & 0xf0) === 0x90) return arr(b & 0x0f);
+    if((b & 0xe0) === 0xa0) return str(b & 0x1f);
+    var n, v;
+    switch(b){
+      case 0xc0: return null;
+      case 0xc2: return false;
+      case 0xc3: return true;
+      case 0xc4: need(1); return bin(bytes[pos++]);
+      case 0xc5: need(2); n = dv.getUint16(pos); pos += 2; return bin(n);
+      case 0xc6: need(4); n = dv.getUint32(pos); pos += 4; return bin(n);
+      case 0xc7: need(1); return ext(bytes[pos++]);
+      case 0xc8: need(2); n = dv.getUint16(pos); pos += 2; return ext(n);
+      case 0xc9: need(4); n = dv.getUint32(pos); pos += 4; return ext(n);
+      case 0xca: need(4); v = dv.getFloat32(pos); pos += 4; return new FloatVal(v, true);
+      case 0xcb: need(8); v = dv.getFloat64(pos); pos += 8; return new FloatVal(v);
+      case 0xcc: need(1); return bytes[pos++];
+      case 0xcd: need(2); v = dv.getUint16(pos); pos += 2; return v;
+      case 0xce: need(4); v = dv.getUint32(pos); pos += 4; return v;
+      case 0xcf: need(8); v = dv.getBigUint64(pos); pos += 8;
+        return v <= 9007199254740991n ? Number(v) : v;
+      case 0xd0: need(1); v = dv.getInt8(pos); pos += 1; return v;
+      case 0xd1: need(2); v = dv.getInt16(pos); pos += 2; return v;
+      case 0xd2: need(4); v = dv.getInt32(pos); pos += 4; return v;
+      case 0xd3: need(8); v = dv.getBigInt64(pos); pos += 8;
+        return (v <= 9007199254740991n && v >= -9007199254740991n) ? Number(v) : v;
+      case 0xd4: return ext(1);
+      case 0xd5: return ext(2);
+      case 0xd6: return ext(4);
+      case 0xd7: return ext(8);
+      case 0xd8: return ext(16);
+      case 0xd9: need(1); return str(bytes[pos++]);
+      case 0xda: need(2); n = dv.getUint16(pos); pos += 2; return str(n);
+      case 0xdb: need(4); n = dv.getUint32(pos); pos += 4; return str(n);
+      case 0xdc: need(2); n = dv.getUint16(pos); pos += 2; return arr(n);
+      case 0xdd: need(4); n = dv.getUint32(pos); pos += 4; return arr(n);
+      case 0xde: need(2); n = dv.getUint16(pos); pos += 2; return map(n);
+      case 0xdf: need(4); n = dv.getUint32(pos); pos += 4; return map(n);
+      default: throw new Error(t("errUnknownByte", { hex: b.toString(16) }));
+    }
+  }
+  var value = read();
+  return { value: value, trailing: bytes.length - pos };
+}
+
+// ---- Tipi e formattazione ----
+function isContainer(v){
+  return v !== null && typeof v === "object" && !(v instanceof FloatVal) &&
+         !(v instanceof BinVal) && !(v instanceof ExtVal) && !(v instanceof TimestampVal);
+}
+function typeOf(v){
+  if(v === null) return "nullo";
+  if(v instanceof FloatVal) return "decimale";
+  if(v instanceof BinVal) return "binario";
+  if(v instanceof ExtVal) return "ext";
+  if(v instanceof TimestampVal) return "timestamp";
+  if(Array.isArray(v)) return "lista";
+  if(typeof v === "object") return "oggetto";
+  if(typeof v === "string") return "stringa";
+  if(typeof v === "boolean") return "booleano";
+  return "intero"; // number intero o BigInt
+}
+// I valori si mostrano come sono scritti nel file, senza conversioni:
+// un timestamp resta un timestamp, i byte restano byte (in esadecimale,
+// tutti, senza tagli), un testo vuoto resta vuoto.
+function fmtFloat(v, is32){
+  if(!isFinite(v)) return String(v);
+  if(Object.is(v, -0)) return "-0.0";
+  var s = String(v);
+  if(is32){
+    // Forma più corta che, riletta come decimale a 32 bit, ridà lo stesso
+    // valore: 0.1 resta 0.1, senza le cifre in più della conversione a 64.
+    for(var p = 1; p <= 9; p++){
+      var raw = v.toPrecision(p);
+      var trimmed = raw.replace(/(\.\d*?)0+([eE].*)?$/, "$1$2").replace(/\.(?=[eE]|$)/, "");
+      var cands = [String(Number(raw)), trimmed].filter(function(c){
+        return Object.is(Math.fround(Number(c)), v);
+      });
+      if(cands.length){
+        s = cands.sort(function(a, b){ return a.length - b.length; })[0];
+        break;
+      }
+    }
+  }
+  // Il punto decimale distingue un decimale da un intero (1.0 contro 1).
+  if(/^-?\d+$/.test(s) && Math.abs(v) < 1e15) return s + ".0";
+  return s;
+}
+function hexOf(bytes){
+  var out = [];
+  for(var i = 0; i < bytes.length; i++)
+    out.push(bytes[i].toString(16).padStart(2, "0").toUpperCase());
+  return out.join("");
+}
+// Solo il timestamp: i secondi, con i nanosecondi dopo il punto se ci sono.
+// Niente conversione in data leggibile.
+function fmtTimestamp(v){
+  if(v.ns === 0) return String(v.sec);
+  if(v.sec >= 0) return v.sec + "." + String(v.ns).padStart(9, "0");
+  // Prima del 1970 il valore è sec + ns/1e9 (es. sec=-2, ns=750000000
+  // è il timestamp -1.25): si scrive il numero vero, così rileggendolo
+  // si riottengono gli stessi sec e ns.
+  return "-" + (-(v.sec + 1)) + "." + String(1000000000 - v.ns).padStart(9, "0");
+}
+function fmtVal(v){
+  if(v === null) return "null";
+  if(v instanceof FloatVal) return fmtFloat(v.v, v.is32);
+  if(v instanceof BinVal) return hexOf(v.bytes);
+  if(v instanceof ExtVal) return hexOf(v.bytes);
+  if(v instanceof TimestampVal) return fmtTimestamp(v);
+  return String(v);
+}
+function esc(s){
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+function escAttr(s){
+  return esc(s).replace(/"/g, "&quot;");
+}
+function sanitizeTag(key){
+  var t = String(key).replace(/[^\p{L}\p{N}._:-]/gu, "_");
+  if(t === "") t = "campo";
+  if(/^[0-9.\-]/.test(t)) t = "_" + t;
+  return t;
+}
+
+// ---- Modifica diretta dei valori ----
+// L'originale viene clonato al caricamento: così i valori cambiati si
+// riconoscono (e si contano) confrontandoli con com'erano all'inizio.
+function cloneValue(v){
+  if(v instanceof FloatVal) return new FloatVal(v.v, v.is32);
+  if(v instanceof BinVal) return new BinVal(v.bytes.slice());
+  if(v instanceof ExtVal) return new ExtVal(v.code, v.bytes.slice());
+  if(v instanceof TimestampVal) return new TimestampVal(v.sec, v.ns);
+  if(Array.isArray(v)) return v.map(cloneValue);
+  if(v !== null && typeof v === "object"){
+    var o = {};
+    Object.keys(v).forEach(function(k){ o[k] = cloneValue(v[k]); });
+    return o;
+  }
+  return v;
+}
+function bytesEqual(a, b){
+  if(a.length !== b.length) return false;
+  for(var i = 0; i < a.length; i++) if(a[i] !== b[i]) return false;
+  return true;
+}
+function scalarEqual(a, b){
+  if(a instanceof FloatVal && b instanceof FloatVal)
+    return Object.is(a.v, b.v) && a.is32 === b.is32;
+  if(a instanceof BinVal && b instanceof BinVal) return bytesEqual(a.bytes, b.bytes);
+  if(a instanceof ExtVal && b instanceof ExtVal)
+    return a.code === b.code && bytesEqual(a.bytes, b.bytes);
+  if(a instanceof TimestampVal && b instanceof TimestampVal)
+    return a.sec === b.sec && a.ns === b.ns;
+  return a === b;
+}
+function countEdits(v, orig){
+  if(isContainer(v) && isContainer(orig) && Array.isArray(v) === Array.isArray(orig)){
+    var keys = Array.isArray(v) ? v.map(function(_, i){ return i; }) : Object.keys(v);
+    var n = 0;
+    keys.forEach(function(k){ n += countEdits(v[k], orig[k]); });
+    return n;
+  }
+  return scalarEqual(v, orig) ? 0 : 1;
+}
+// Testo da mostrare nella casella di modifica: il valore "grezzo", senza
+// le decorazioni della vista (niente virgolette per il testo vuoto, ecc.).
+function editableText(v){
+  if(v === null) return "null";
+  if(v instanceof FloatVal) return fmtFloat(v.v, v.is32);
+  if(v instanceof BinVal || v instanceof ExtVal) return hexOf(v.bytes);
+  if(v instanceof TimestampVal) return fmtTimestamp(v);
+  return String(v);
+}
+// Riusa la stessa validazione della lettura XML, così un valore modificato
+// qui e lo stesso valore scritto nell'XML danno lo stesso risultato.
+function parseEditedValue(text, tipo, oldValue, path){
+  if(tipo === "nullo" && text.trim() !== "" && text.trim().toLowerCase() !== "null")
+    throw new Error(t("nullEditError"));
+  var el = { text: text, attrs: {} };
+  if(tipo === "decimale" && oldValue instanceof FloatVal && oldValue.is32)
+    el.attrs.precisione = "32";
+  if(tipo === "ext")
+    el.attrs.codice = String(oldValue instanceof ExtVal ? oldValue.code : 0);
+  if(tipo === "binario" || tipo === "ext")
+    el.attrs.codifica = "hex";
+  var v = leafFromXML(el, tipo, path, []);
+  if(v instanceof FloatVal && v.is32) v.v = Math.fround(v.v);
+  return v;
+}
+
+// ---- Statistiche ----
+function statsOf(root){
+  var st = { fields: 0, containers: 0, leaves: 0, depth: 0 };
+  (function walk(v, d){
+    if(d > st.depth) st.depth = d;
+    if(isContainer(v)){
+      st.containers++;
+      var kids = Array.isArray(v) ? v : Object.keys(v).map(function(k){ return v[k]; });
+      kids.forEach(function(c){ st.fields++; walk(c, d + 1); });
+    } else {
+      st.leaves++;
+    }
+  })(root, 0);
+  return st;
+}
+
+// ---- Ricerca: un nodo corrisponde per chiave, valore o percorso ----
+function nodeMatches(key, path, v, q){
+  if(!q) return false;
+  if(key && key.toLowerCase().indexOf(q) !== -1) return true;
+  if(!isContainer(v) && fmtVal(v).toLowerCase().indexOf(q) !== -1) return true;
+  var p = path.toLowerCase();
+  if(p === q) return true;
+  if(q.indexOf(".") !== -1 &&
+     (p.endsWith("." + q) || p.indexOf("." + q + ".") !== -1 || p.indexOf("." + q + "[") !== -1)) return true;
+  return false;
+}
+
+// ---- Rendering dei valori inscatolati, senza tag (stringa HTML) ----
+// Ritorna {html, matches}; html è null se il ramo è escluso dalla ricerca.
+// parent/parentKey dicono dove vive il valore (per modificarlo sul posto:
+// il percorso testuale non basta, le chiavi possono contenere punti);
+// orig è il valore com'era al caricamento; targets raccoglie, in ordine,
+// i valori modificabili disegnati, e il pulsante ✎ li richiama per indice.
+// Con onlyModified restano solo i valori cambiati rispetto a orig (e le
+// scatole che li contengono); si combina con la ricerca: un valore deve
+// soddisfare entrambi i filtri.
+function renderNode(key, attrHtml, v, path, depth, q, forceShow, parent, parentKey, orig, targets, onlyModified){
+  var selfMatch = nodeMatches(key, path, v, q);
+  var showAll = forceShow || selfMatch;
+  if(!isContainer(v)){
+    var edited = orig !== undefined && !scalarEqual(v, orig);
+    if(q && !showAll) return { html: null, matches: 0 };
+    if(onlyModified && !edited) return { html: null, matches: 0 };
+    var tipo = typeOf(v);
+    var cls = { intero: "v-num", decimale: "v-num", stringa: "v-str", timestamp: "v-num",
+                booleano: "v-bool", nullo: "v-null", binario: "v-bin", ext: "v-bin" }[tipo];
+    var tipoLabel = v instanceof ExtVal ? "ext " + v.code : typeLabel(tipo);
+    var idx = targets ? targets.length : 0;
+    if(targets) targets.push({ parent: parent, parentKey: parentKey, path: path, key: key });
+    return {
+      html: '<div class="leaf' + (selfMatch ? " hit" : "") + (edited ? " edited" : "") +
+            '" data-path="' + escAttr(path) + '">' +
+            (key === null ? "" : '<span class="key">' + esc(key) + '</span>') +
+            '<span class="val ' + cls + '">' + esc(fmtVal(v)) + '</span>' +
+            '<span class="type">' + tipoLabel + '</span>' +
+            (edited ? '<span class="modbadge">' + esc(t("modifiedBadge")) + '</span>' : "") +
+            '<button type="button" class="editbtn" data-edit="' + idx +
+            '" aria-label="' + escAttr(t("editValueAria", { path: path || key || t("rootWord") })) +
+            '" title="' + escAttr(t("editValueTitle")) + '">✎</button></div>',
+      matches: selfMatch ? 1 : 0
+    };
+  }
+
+  var isArr = Array.isArray(v);
+  var origKids = (isContainer(orig) && Array.isArray(orig) === isArr) ? orig : null;
+  var entries = isArr
+    ? v.map(function(c, i){ return { key: "[" + i + "]", attr: "",
+                                     child: c, parentKey: i, path: path + "[" + i + "]" }; })
+    : Object.keys(v).map(function(k){
+        return { key: k, attr: "", child: v[k], parentKey: k, path: path ? path + "." + k : k };
+      });
+
+  var kidsHtml = "", matches = selfMatch ? 1 : 0, shown = 0;
+  for(var i = 0; i < entries.length; i++){
+    var e = entries[i];
+    var r = renderNode(e.key, e.attr, e.child, e.path, depth + 1, q, showAll,
+                       v, e.parentKey, origKids ? origKids[e.parentKey] : undefined, targets,
+                       onlyModified);
+    if(r.html !== null){ kidsHtml += r.html; shown++; }
+    matches += r.matches;
+  }
+  // Una scatola resta solo se contiene qualcosa da mostrare; fa eccezione
+  // la scatola vuota trovata dalla ricerca, che si mostra da sola.
+  if(shown === 0 && (onlyModified || (q && !showAll))) return { html: null, matches: 0 };
+
+  var meta = (isArr ? t("listWord") + " · " : "") + entries.length + " " +
+             (isArr ? (entries.length === 1 ? t("itemOne") : t("itemMany"))
+                    : (entries.length === 1 ? t("fieldOne") : t("fieldMany")));
+  if(entries.length === 0)
+    kidsHtml = '<div class="emptybox">' + esc(isArr ? t("emptyList") : t("noFields")) + '</div>';
+  var open = (q || onlyModified) ? true : depth <= 1;
+  var html = '<details class="node d' + (depth % 4) + (selfMatch ? " hit" : "") +
+             '" data-path="' + escAttr(path) + '"' + (open ? " open" : "") + '>' +
+             '<summary>' + (key === null ? "" : '<span class="key">' + esc(key) + '</span>') +
+             '<span class="onlyclosed dots">…</span>' +
+             '<span class="meta">' + meta + '</span></summary>' +
+             '<div class="kids">' + kidsHtml + '</div></details>';
+  return { html: html, matches: matches };
+}
+
+function renderTree(root, q, targets, origRoot, onlyModified){
+  q = (q || "").trim().toLowerCase();
+  // I nomi dei contenitori sono quelli scritti nel file, senza tradurli;
+  // la scatola più esterna nel file non ha nome, quindi non ne mostra uno.
+  return renderNode(null, "", root, "", 0, q, false, null, null, origRoot, targets,
+                    !!onlyModified);
+}
+
+// ---- Esportazione XML vero ----
+// Anche nell'XML i valori restano quelli del file: timestamp come numero,
+// byte in esadecimale, niente conversioni.
+function xmlNode(tag, extraAttrs, v, indent){
+  var pad = "  ".repeat(indent);
+  var attrs = extraAttrs || "";
+  if(isContainer(v)){
+    var isArr = Array.isArray(v);
+    var entries = isArr
+      ? v.map(function(c, i){ return { tag: "item", attrs: ' indice="' + i + '"', child: c }; })
+      : Object.keys(v).map(function(k){
+          var t = sanitizeTag(k);
+          return { tag: t, attrs: t !== k ? ' chiave="' + escAttr(k) + '"' : "", child: v[k] };
+        });
+    if(entries.length === 0){
+      return pad + "<" + tag + attrs + ' tipo="' + typeOf(v) + '"></' + tag + ">";
+    }
+    var lines = [pad + "<" + tag + attrs + ' tipo="' + typeOf(v) + '">'];
+    entries.forEach(function(e){ lines.push(xmlNode(e.tag, e.attrs, e.child, indent + 1)); });
+    lines.push(pad + "</" + tag + ">");
+    return lines.join("\n");
+  }
+  var tipo = typeOf(v), text;
+  if(v instanceof BinVal){
+    return pad + "<" + tag + attrs + ' tipo="binario" byte="' + v.bytes.length +
+           '" codifica="hex">' + hexOf(v.bytes) + "</" + tag + ">";
+  }
+  if(v instanceof ExtVal){
+    return pad + "<" + tag + attrs + ' tipo="ext" codice="' + v.code + '" byte="' +
+           v.bytes.length + '" codifica="hex">' + hexOf(v.bytes) + "</" + tag + ">";
+  }
+  if(v instanceof TimestampVal){
+    return pad + "<" + tag + attrs + ' tipo="timestamp">' + fmtTimestamp(v) +
+           "</" + tag + ">";
+  }
+  if(v === null) text = "";
+  else if(v instanceof FloatVal) text = fmtFloat(v.v, v.is32);
+  else text = String(v);
+  var extra = (v instanceof FloatVal && v.is32) ? ' precisione="32"' : "";
+  return pad + "<" + tag + attrs + ' tipo="' + tipo + '"' + extra + ">" + esc(text) +
+         "</" + tag + ">";
+}
+function toXML(root){
+  // Nel file il contenitore più esterno non ha nome: nell'XML un tag serve,
+  // e si chiama root. Tutti gli altri tag sono i nomi scritti nel file.
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' + xmlNode("root", "", root, 0) + "\n";
+}
+
+// ---- Lettura XML (il percorso inverso: XML -> dati) ----
+// Parser piccolo ma completo per l'XML esportato da qui, anche modificato a
+// mano: tag, attributi, testo, entità, CDATA, commenti e dichiarazione.
+function decodeEntities(s, where){
+  return s.replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);|&/g, function(m, body){
+    if(!body) throw new Error(t("errAmp", { where: where }));
+    if(body[0] === "#"){
+      var cp = body[1] === "x" ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
+      if(!(cp >= 0 && cp <= 0x10FFFF)) throw new Error(t("errEntity", { where: where }));
+      return String.fromCodePoint(cp);
+    }
+    return { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" }[body];
+  });
+}
+function parseXMLDocument(text){
+  text = text.replace(/^\uFEFF/, "");
+  var pos = 0, len = text.length;
+  function err(key, vars){
+    vars = vars || {}; vars.pos = pos;
+    return new Error(t(key, vars));
+  }
+  function starts(s){ return text.startsWith(s, pos); }
+  function skipMisc(){
+    for(;;){
+      while(pos < len && /\s/.test(text[pos])) pos++;
+      if(starts("<?")){
+        var e = text.indexOf("?>", pos + 2);
+        if(e === -1) throw err("errDeclUnclosed");
+        pos = e + 2;
+      } else if(starts("<!--")){
+        var e2 = text.indexOf("-->", pos + 4);
+        if(e2 === -1) throw err("errCommentUnclosed");
+        pos = e2 + 3;
+      } else if(starts("<!DOCTYPE")){
+        var depth = 0; pos += 9;
+        while(pos < len){
+          var c = text[pos++];
+          if(c === "[") depth++;
+          else if(c === "]") depth--;
+          else if(c === ">" && depth <= 0) break;
+        }
+      } else break;
+    }
+  }
+  function readName(){
+    var start = pos;
+    while(pos < len && !/[\s\/>=]/.test(text[pos])) pos++;
+    var name = text.slice(start, pos);
+    if(!name || /[<"'&]/.test(name)) throw err("errBadName");
+    return name;
+  }
+  function parseElement(){
+    pos++; // salta '<'
+    var tag = readName();
+    var attrs = {};
+    for(;;){
+      while(pos < len && /\s/.test(text[pos])) pos++;
+      if(starts("/>")){ pos += 2; return { tag: tag, attrs: attrs, children: [], text: "" }; }
+      if(pos < len && text[pos] === ">"){ pos++; break; }
+      if(pos >= len) throw err("errTagUnclosed", { tag: tag });
+      var name = readName();
+      while(pos < len && /\s/.test(text[pos])) pos++;
+      if(text[pos] !== "=") throw err("errAttrNoValue", { name: name, tag: tag });
+      pos++;
+      while(pos < len && /\s/.test(text[pos])) pos++;
+      var quote = text[pos];
+      if(quote !== '"' && quote !== "'")
+        throw err("errAttrNoQuotes", { name: name });
+      var end = text.indexOf(quote, pos + 1);
+      if(end === -1) throw err("errAttrQuotesUnclosed", { name: name });
+      if(Object.prototype.hasOwnProperty.call(attrs, name))
+        throw err("errAttrRepeated", { name: name, tag: tag });
+      attrs[name] = decodeEntities(text.slice(pos + 1, end), t("whereAttr", { name: name }));
+      pos = end + 1;
+    }
+    var children = [], txt = "";
+    for(;;){
+      if(pos >= len) throw err("errMissingClose", { tag: tag });
+      if(starts("</")){
+        pos += 2;
+        var close = readName();
+        while(pos < len && /\s/.test(text[pos])) pos++;
+        if(text[pos] !== ">") throw err("errCloseMalformed", { tag: close });
+        pos++;
+        if(close !== tag) throw err("errCloseMismatch", { close: close, tag: tag });
+        return { tag: tag, attrs: attrs, children: children, text: txt };
+      }
+      if(starts("<!--")){
+        var ce = text.indexOf("-->", pos + 4);
+        if(ce === -1) throw err("errCommentUnclosed");
+        pos = ce + 3; continue;
+      }
+      if(starts("<![CDATA[")){
+        var de = text.indexOf("]]>", pos + 9);
+        if(de === -1) throw err("errCdataUnclosed");
+        txt += text.slice(pos + 9, de); pos = de + 3; continue;
+      }
+      if(starts("<?")){
+        var pe = text.indexOf("?>", pos + 2);
+        if(pe === -1) throw err("errPiUnclosed");
+        pos = pe + 2; continue;
+      }
+      if(text[pos] === "<"){ children.push(parseElement()); continue; }
+      var next = text.indexOf("<", pos);
+      if(next === -1) next = len;
+      txt += decodeEntities(text.slice(pos, next), t("whereText", { tag: tag }));
+      pos = next;
+    }
+  }
+  skipMisc();
+  if(pos >= len || text[pos] !== "<" || starts("</")) throw err("errNotXml");
+  var rootEl = parseElement();
+  skipMisc();
+  if(pos < len) throw err("errExtraContent");
+  return rootEl;
+}
+
+function wherePath(path){
+  return path ? t("whereField", { path: path }) : t("whereRoot");
+}
+function base64ToBytes(s, path){
+  var clean = s.replace(/\s+/g, "");
+  if(clean === "") return new Uint8Array(0);
+  if(!/^[A-Za-z0-9+/]+={0,2}$/.test(clean) || clean.length % 4 === 1)
+    throw new Error(t("errBase64", { where: wherePath(path) }));
+  var bin;
+  try{ bin = atob(clean); }
+  catch(e){ throw new Error(t("errBase64", { where: wherePath(path) })); }
+  var out = new Uint8Array(bin.length);
+  for(var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function hexToBytes(s, path){
+  var clean = s.replace(/[\s-]+/g, "");
+  if(clean === "") return new Uint8Array(0);
+  if(!/^[0-9a-fA-F]+$/.test(clean) || clean.length % 2 !== 0)
+    throw new Error(t("errHex", { where: wherePath(path) }));
+  var out = new Uint8Array(clean.length / 2);
+  for(var i = 0; i < out.length; i++) out[i] = parseInt(clean.substr(i * 2, 2), 16);
+  return out;
+}
+// Solo il timestamp, così com'è nel file: secondi, con i nanosecondi dopo
+// il punto se ci sono (fino a 9 cifre). L'unica eccezione è l'XML esportato
+// dalle versioni precedenti, che scriveva la data con il timestamp tra
+// parentesi: quello si continua a leggere, prendendo il timestamp.
+function parseTimestampText(s, path){
+  var txt = s.trim();
+  var m = txt.match(/\((-?\d+)\.(\d{1,9})\)\s*$/);
+  if(m) return new TimestampVal(Number(m[1]), Number(m[2].padEnd(9, "0")));
+  m = txt.match(/^([+-]?)(\d+)(?:\.(\d{1,9}))?$/);
+  if(m){
+    var whole = Number(m[2]);
+    var frac = m[3] ? Number(m[3].padEnd(9, "0")) : 0;
+    if(!Number.isSafeInteger(whole))
+      throw new Error(t("errTimestampTooBig", { where: wherePath(path), value: txt }));
+    if(m[1] === "-" && frac > 0) return new TimestampVal(-whole - 1, 1000000000 - frac);
+    return new TimestampVal(m[1] === "-" ? -whole : whole, frac);
+  }
+  throw new Error(t("errTimestampUnknown", { where: wherePath(path), value: txt }));
+}
+function leafFromXML(el, tipo, path, warnings){
+  var text = el.text, txt = text.trim();
+  switch(tipo){
+    case "stringa": return text;
+    case "intero": {
+      if(!/^[+-]?\d+$/.test(txt))
+        throw new Error(t("errIntInvalid", { where: wherePath(path), value: txt }));
+      var big = BigInt(txt);
+      if(big > 18446744073709551615n || big < -9223372036854775808n)
+        throw new Error(t("errIntTooBig", { where: wherePath(path) }));
+      return (big <= 9007199254740991n && big >= -9007199254740991n) ? Number(big) : big;
+    }
+    case "decimale": {
+      var norm = /^-?\d+,\d+$/.test(txt) ? txt.replace(",", ".") : txt;
+      var v = Number(norm);
+      if(txt === "" || (isNaN(v) && norm !== "NaN"))
+        throw new Error(t("errDecimalInvalid", { where: wherePath(path), value: txt }));
+      var is32 = el.attrs.precisione === "32";
+      return new FloatVal(is32 ? Math.fround(v) : v, is32);
+    }
+    case "booleano": {
+      var low = txt.toLowerCase();
+      if(low === "true" || low === "vero") return true;
+      if(low === "false" || low === "falso") return false;
+      throw new Error(t("errBoolInvalid", { where: wherePath(path), value: txt }));
+    }
+    case "nullo":
+      if(txt !== "" && txt !== "null")
+        warnings.push(t("warnNullText", { where: wherePath(path) }));
+      return null;
+    case "binario":
+    case "ext": {
+      // codifica="hex" è il formato attuale; senza, o con "base64", è
+      // l'XML esportato dalle versioni precedenti e si legge com'era.
+      var bytes = el.attrs.codifica === "hex" ? hexToBytes(text, path)
+                                              : base64ToBytes(text, path);
+      if(el.attrs.byte !== undefined && Number(el.attrs.byte) !== bytes.length)
+        warnings.push(t("warnByteAttr", { where: wherePath(path), n: bytes.length }));
+      if(tipo === "binario") return new BinVal(bytes);
+      var code = Number(el.attrs.codice);
+      if(!Number.isInteger(code) || code < -128 || code > 127)
+        throw new Error(t("errExtCode", { where: wherePath(path) }));
+      return new ExtVal(code, bytes);
+    }
+    case "timestamp":
+    case "data": return parseTimestampText(text, path); // "data": XML delle versioni precedenti
+  }
+  throw new Error(t("errUnknownType", { tipo: tipo, where: wherePath(path) }));
+}
+// Senza attributo tipo (XML scritto a mano) il tipo si deduce dal contenuto.
+function inferScalar(el, path){
+  var t = el.text.trim();
+  if(t === "") return "";
+  var low = t.toLowerCase();
+  if(low === "true") return true;
+  if(low === "false") return false;
+  if(low === "null") return null;
+  if(/^[+-]?\d+$/.test(t)) return leafFromXML(el, "intero", path, []);
+  if(/^[+-]?(\d+\.\d*|\.\d+)$/.test(t) || /^[+-]?(\d+\.?\d*|\.\d+)[eE][+-]?\d+$/.test(t))
+    return new FloatVal(Number(t), false);
+  return t;
+}
+var KNOWN_ATTRS = { tipo: 1, indice: 1, chiave: 1, byte: 1, codifica: 1, precisione: 1, codice: 1 };
+function elementToValue(el, path, warnings){
+  Object.keys(el.attrs).forEach(function(a){
+    if(!KNOWN_ATTRS[a] && a.indexOf("xmlns") !== 0)
+      warnings.push(t("warnUnknownAttr", { name: a, where: wherePath(path) }));
+  });
+  var tipo = (el.attrs.tipo || "").trim().toLowerCase();
+  var leafTypes = { stringa: 1, intero: 1, decimale: 1, booleano: 1,
+                    nullo: 1, binario: 1, ext: 1, timestamp: 1, data: 1 };
+  if(leafTypes[tipo]){
+    if(el.children.length)
+      throw new Error(t("errDeclaredLeaf", { where: wherePath(path), tipo: tipo }));
+    return leafFromXML(el, tipo, path, warnings);
+  }
+  if(tipo && tipo !== "oggetto" && tipo !== "lista"){
+    warnings.push(t("warnUnknownType", { tipo: tipo, where: wherePath(path) }));
+    tipo = "";
+  }
+  if(!tipo && el.children.length === 0) return inferScalar(el, path);
+  if(el.text.trim() !== "")
+    warnings.push(t("warnTextOutside", { where: wherePath(path) }));
+  var isList = tipo === "lista" || (!tipo && el.children.length > 0 &&
+    el.children.every(function(c){ return c.tag === "item" && c.attrs.indice !== undefined; }));
+  if(isList){
+    var items = el.children.map(function(c, i){
+      var idx = c.attrs.indice !== undefined ? Number(c.attrs.indice) : i;
+      if(!Number.isInteger(idx) || idx < 0)
+        throw new Error(t("errInvalidIndex", { idx: c.attrs.indice, where: wherePath(path) }));
+      return { el: c, idx: idx, ord: i };
+    });
+    var sorted = items.slice().sort(function(a, b){ return a.idx - b.idx || a.ord - b.ord; });
+    if(!sorted.every(function(it, i){ return it.idx === i; }))
+      warnings.push(t("warnIndexSequence", { where: wherePath(path) }));
+    return sorted.map(function(it){
+      return elementToValue(it.el, path + "[" + it.idx + "]", warnings);
+    });
+  }
+  var obj = {};
+  el.children.forEach(function(c){
+    var key = c.attrs.chiave !== undefined ? c.attrs.chiave : c.tag;
+    if(Object.prototype.hasOwnProperty.call(obj, key))
+      warnings.push(t("warnRepeatedField", { key: key, where: wherePath(path) }));
+    obj[key] = elementToValue(c, path ? path + "." + key : key, warnings);
+  });
+  return obj;
+}
+function parseXMLValue(text){
+  var warnings = [];
+  var value = elementToValue(parseXMLDocument(text), "", warnings);
+  return { value: value, warnings: warnings };
+}
+
+// ---- Encoder MessagePack (dati -> .bin) ----
+function encodeMsgPack(rootValue){
+  var chunks = []; // byte singoli o Uint8Array
+  var scratch = new DataView(new ArrayBuffer(8));
+  function byte(b){ chunks.push(b & 0xff); }
+  function raw(n){ chunks.push(new Uint8Array(scratch.buffer.slice(0, n))); }
+  function u16(v){ scratch.setUint16(0, v); raw(2); }
+  function u32(v){ scratch.setUint32(0, v); raw(4); }
+  function i16(v){ scratch.setInt16(0, v); raw(2); }
+  function i32(v){ scratch.setInt32(0, v); raw(4); }
+  function u64(v){ scratch.setBigUint64(0, v); raw(8); }
+  function i64(v){ scratch.setBigInt64(0, v); raw(8); }
+  function f32(v){ scratch.setFloat32(0, v); raw(4); }
+  function f64(v){ scratch.setFloat64(0, v); raw(8); }
+  function writeInt(v){
+    var big = typeof v === "bigint" ? v : BigInt(v);
+    if(big > 18446744073709551615n || big < -9223372036854775808n)
+      throw new Error(t("errEncodeIntTooBig", { value: big }));
+    if(big >= 0n){
+      if(big < 128n) byte(Number(big));
+      else if(big < 256n){ byte(0xcc); byte(Number(big)); }
+      else if(big < 65536n){ byte(0xcd); u16(Number(big)); }
+      else if(big < 4294967296n){ byte(0xce); u32(Number(big)); }
+      else { byte(0xcf); u64(big); }
+    } else {
+      if(big >= -32n) byte(0x100 + Number(big));
+      else if(big >= -128n){ byte(0xd0); byte(Number(big)); }
+      else if(big >= -32768n){ byte(0xd1); i16(Number(big)); }
+      else if(big >= -2147483648n){ byte(0xd2); i32(Number(big)); }
+      else { byte(0xd3); i64(big); }
+    }
+  }
+  // code8 può essere null: liste e oggetti non hanno la forma a 8 bit.
+  function writeLen(fixPrefix, fixMax, code8, code16, code32, n){
+    if(n <= fixMax) byte(fixPrefix | n);
+    else if(code8 !== null && n < 256){ byte(code8); byte(n); }
+    else if(n < 65536){ byte(code16); u16(n); }
+    else { byte(code32); u32(n); }
+  }
+  function writeString(s){
+    var bytes = new TextEncoder().encode(s);
+    writeLen(0xa0, 31, 0xd9, 0xda, 0xdb, bytes.length);
+    chunks.push(bytes);
+  }
+  function writeBin(bytes){
+    if(bytes.length < 256){ byte(0xc4); byte(bytes.length); }
+    else if(bytes.length < 65536){ byte(0xc5); u16(bytes.length); }
+    else { byte(0xc6); u32(bytes.length); }
+    chunks.push(bytes);
+  }
+  function writeExt(code, bytes){
+    var fix = { 1: 0xd4, 2: 0xd5, 4: 0xd6, 8: 0xd7, 16: 0xd8 }[bytes.length];
+    if(fix !== undefined) byte(fix);
+    else if(bytes.length < 256){ byte(0xc7); byte(bytes.length); }
+    else if(bytes.length < 65536){ byte(0xc8); u16(bytes.length); }
+    else { byte(0xc9); u32(bytes.length); }
+    byte(code);
+    chunks.push(bytes);
+  }
+  function writeTimestamp(v){
+    var sec = v.sec, ns = v.ns;
+    if(ns === 0 && sec >= 0 && sec < 4294967296){
+      var b4 = new Uint8Array(4);
+      new DataView(b4.buffer).setUint32(0, sec);
+      writeExt(-1, b4);
+    } else if(sec >= 0 && sec < 17179869184){ // sotto 2^34: forma a 64 bit
+      var b8 = new Uint8Array(8);
+      new DataView(b8.buffer).setBigUint64(0, (BigInt(ns) << 34n) | BigInt(sec));
+      writeExt(-1, b8);
+    } else {
+      var b12 = new Uint8Array(12), dv12 = new DataView(b12.buffer);
+      dv12.setUint32(0, ns);
+      dv12.setBigInt64(4, BigInt(sec));
+      writeExt(-1, b12);
+    }
+  }
+  function write(v){
+    if(v === null || v === undefined){ byte(0xc0); return; }
+    if(v === false){ byte(0xc2); return; }
+    if(v === true){ byte(0xc3); return; }
+    if(v instanceof FloatVal){
+      if(v.is32){ byte(0xca); f32(v.v); } else { byte(0xcb); f64(v.v); }
+      return;
+    }
+    if(v instanceof BinVal){ writeBin(v.bytes); return; }
+    if(v instanceof ExtVal){ writeExt(v.code, v.bytes); return; }
+    if(v instanceof TimestampVal){ writeTimestamp(v); return; }
+    if(typeof v === "bigint"){ writeInt(v); return; }
+    if(typeof v === "number"){
+      if(Number.isInteger(v)) writeInt(v);
+      else { byte(0xcb); f64(v); }
+      return;
+    }
+    if(typeof v === "string"){ writeString(v); return; }
+    if(Array.isArray(v)){
+      writeLen(0x90, 15, null, 0xdc, 0xdd, v.length);
+      v.forEach(write);
+      return;
+    }
+    var keys = Object.keys(v);
+    writeLen(0x80, 15, null, 0xde, 0xdf, keys.length);
+    keys.forEach(function(k){ writeString(k); write(v[k]); });
+  }
+  write(rootValue);
+  var total = 0;
+  chunks.forEach(function(c){ total += typeof c === "number" ? 1 : c.length; });
+  var out = new Uint8Array(total), off = 0;
+  chunks.forEach(function(c){
+    if(typeof c === "number") out[off++] = c;
+    else { out.set(c, off); off += c.length; }
+  });
+  return out;
+}
+
+// ---- Interfaccia ----
+if(typeof document !== "undefined" && document.getElementById("slot")){
+  var slot = document.getElementById("slot");
+  var input = document.getElementById("file");
+  var treeEl = document.getElementById("tree");
+  var emptyEl = document.getElementById("empty");
+  var statsEl = document.getElementById("stats");
+  var qEl = document.getElementById("q");
+  var pathbar = document.getElementById("pathbar");
+  var pathval = document.getElementById("pathval");
+  var root = null, fileName = "", baseStats = "", sourceKind = "";
+  var originalRoot = null, editTargets = [], undoStack = [], editingLeaf = null;
+  var onlyModified = false;
+  var undoBtn = document.getElementById("undo");
+  var onlyModBtn = document.getElementById("onlymod");
+  var slotsub = document.getElementById("slotsub");
+  var langbtn = document.getElementById("langbtn");
+  var langmenu = document.getElementById("langmenu");
+  var slotLoadedFile = null, currentPath = null, statsError = null;
+  var lastStats = null, lastTrailing = 0, lastWarnings = [];
+
+  function updateSlotSub(){
+    slotsub.textContent = slotLoadedFile
+      ? t("slotLoaded", { kb: slotLoadedFile.kb, name: slotLoadedFile.name })
+      : t("slotHint");
+  }
+  function buildBaseStats(){
+    if(!lastStats) return "";
+    return t("statsLine", lastStats) +
+      (sourceKind === "xml" ? t("statsXml") : "") +
+      (lastTrailing > 0 ? t("statsTrailing", { n: lastTrailing }) : "") +
+      (lastWarnings.length
+        ? t("statsWarnings", { list: lastWarnings.slice(0, 5).map(esc).join("; ") }) +
+          (lastWarnings.length > 5
+            ? t("statsWarningsMore", { n: lastWarnings.length - 5 }) : "")
+        : "");
+  }
+  function renderStatsError(){
+    if(statsError)
+      statsEl.innerHTML = '<span class="err">' +
+        esc(t(statsError.key, { msg: statsError.msg })) + "</span>";
+  }
+
+  // Applica la lingua scelta a tutta l'interfaccia. Nomi e valori del
+  // salvataggio non cambiano: si ridisegna l'albero solo per le etichette
+  // (tipi, conteggi, "modificato"), conservando rami aperti e selezione.
+  function applyLanguage(){
+    document.documentElement.lang = LANG;
+    document.title = t("title");
+    // Il tasto indietro riporta al menu nella lingua corrente, anche se
+    // l'utente l'ha cambiata qui nell'editor.
+    var backlink = document.querySelector(".backlink");
+    if(backlink) backlink.setAttribute("href", "index.html?lang=" + LANG);
+    document.querySelectorAll("[data-i18n]").forEach(function(el){
+      el.textContent = t(el.getAttribute("data-i18n"));
+    });
+    document.querySelectorAll("[data-i18n-html]").forEach(function(el){
+      el.innerHTML = t(el.getAttribute("data-i18n-html"));
+    });
+    document.querySelectorAll("[data-i18n-ph]").forEach(function(el){
+      el.placeholder = t(el.getAttribute("data-i18n-ph"));
+    });
+    document.querySelectorAll("[data-i18n-aria]").forEach(function(el){
+      el.setAttribute("aria-label", t(el.getAttribute("data-i18n-aria")));
+    });
+    document.querySelectorAll("[data-i18n-title]").forEach(function(el){
+      el.title = t(el.getAttribute("data-i18n-title"));
+    });
+    var current = LANGUAGES.filter(function(l){ return l.code === LANG; })[0];
+    document.getElementById("langname").textContent = current.name;
+    langbtn.setAttribute("aria-label", t("langLabel"));
+    langmenu.setAttribute("aria-label", t("langLabel"));
+    langmenu.querySelectorAll("[data-lang]").forEach(function(btn){
+      var on = btn.getAttribute("data-lang") === LANG;
+      btn.setAttribute("aria-selected", on ? "true" : "false");
+      btn.querySelector(".check").textContent = on ? "✓" : "";
+    });
+    updateSlotSub();
+    pathval.textContent = currentPath === null ? t("pathPlaceholder")
+                        : currentPath === "" ? t("rootLabel") : currentPath;
+    if(root !== null){
+      baseStats = buildBaseStats();
+      showTree(true, true);
+    }
+    renderStatsError();
+  }
+
+  function closeLangMenu(refocus){
+    if(langmenu.hidden) return;
+    langmenu.hidden = true;
+    langbtn.setAttribute("aria-expanded", "false");
+    if(refocus) langbtn.focus();
+  }
+  // Le opzioni nascono da LANGUAGES, già in ordine alfabetico, con il
+  // solo nome della lingua.
+  LANGUAGES.forEach(function(l){
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.setAttribute("role", "option");
+    btn.setAttribute("data-lang", l.code);
+    btn.setAttribute("aria-selected", l.code === LANG ? "true" : "false");
+    var name = document.createElement("span");
+    name.textContent = l.name;
+    var check = document.createElement("span");
+    check.className = "check"; check.setAttribute("aria-hidden", "true");
+    check.textContent = l.code === LANG ? "✓" : "";
+    btn.appendChild(name); btn.appendChild(check);
+    btn.addEventListener("click", function(){
+      setDisplayLanguage(l.code);
+      closeLangMenu(true);
+      applyLanguage();
+    });
+    langmenu.appendChild(btn);
+  });
+  langbtn.addEventListener("click", function(){
+    if(langmenu.hidden){
+      langmenu.hidden = false;
+      langbtn.setAttribute("aria-expanded", "true");
+      var sel = langmenu.querySelector('[aria-selected="true"]') ||
+                langmenu.querySelector("[data-lang]");
+      if(sel) sel.focus();
+    } else closeLangMenu(false);
+  });
+  langmenu.addEventListener("keydown", function(e){
+    var opts = Array.prototype.slice.call(langmenu.querySelectorAll("[data-lang]"));
+    var i = opts.indexOf(document.activeElement);
+    if(e.key === "Escape"){ e.preventDefault(); closeLangMenu(true); }
+    else if(e.key === "ArrowDown"){
+      e.preventDefault(); opts[(i + 1) % opts.length].focus();
+    } else if(e.key === "ArrowUp"){
+      e.preventDefault(); opts[(i - 1 + opts.length) % opts.length].focus();
+    } else if(e.key === "Tab") closeLangMenu(false);
+  });
+  document.addEventListener("click", function(e){
+    if(!langmenu.hidden && !e.target.closest(".langwrap")) closeLangMenu(false);
+  });
+  applyLanguage();
+
+  function setEnabled(on){
+    ["q", "expand", "collapse", "reset", "downloadbin", "download", "onlymod"]
+      .forEach(function(id){ document.getElementById(id).disabled = !on; });
+  }
+
+  function selectPath(p){
+    var found = null;
+    treeEl.querySelectorAll("[data-path]").forEach(function(n){
+      var on = !found && n.getAttribute("data-path") === p;
+      n.classList.toggle("sel", on);
+      if(on) found = n;
+    });
+    currentPath = p;
+    pathval.textContent = p === "" ? t("rootLabel") : p;
+    return found;
+  }
+
+  // preserveOpen: dopo una modifica l'albero si ridisegna, ma i rami aperti
+  // e il campo selezionato restano quelli di prima.
+  function showTree(preserveOpen, keepError){
+    var openFlags = null, selPath = null;
+    if(preserveOpen){
+      openFlags = Array.prototype.map.call(
+        treeEl.querySelectorAll("details"), function(d){ return d.open; });
+      var sel = treeEl.querySelector(".sel");
+      if(sel) selPath = sel.getAttribute("data-path");
+    }
+    editingLeaf = null;
+    if(!keepError) statsError = null;
+    var q = qEl.value.trim();
+    editTargets = [];
+    var r = renderTree(root, q, editTargets, originalRoot, onlyModified);
+    treeEl.innerHTML = r.html === null ? "" : r.html;
+    treeEl.hidden = false;
+    emptyEl.hidden = true;
+    if(r.html === null){
+      treeEl.innerHTML = '<div class="empty">' + (onlyModified
+        ? (q ? t("noMatchModifiedQ", { q: esc(q) }) : t("noModified"))
+        : t("noMatchQ", { q: esc(q) })) + '</div>';
+    }
+    if(openFlags){
+      var dets = treeEl.querySelectorAll("details");
+      if(dets.length === openFlags.length)
+        dets.forEach(function(d, i){ d.open = openFlags[i]; });
+    }
+    if(selPath !== null) selectPath(selPath);
+    var nEdits = originalRoot === null ? 0 : countEdits(root, originalRoot);
+    undoBtn.disabled = undoStack.length === 0;
+    onlyModBtn.setAttribute("aria-pressed", onlyModified ? "true" : "false");
+    onlyModBtn.textContent = t("onlyModified") + (nEdits ? " (" + nEdits + ")" : "");
+    statsEl.innerHTML = baseStats + (q
+      ? t("searchStats", { n: r.matches,
+                           word: r.matches === 1 ? t("matchOne") : t("matchMany"),
+                           q: esc(q) })
+      : "") + (onlyModified ? t("filterActive") : "") + (nEdits
+      ? t("editsStats", { n: nEdits,
+                          word: nEdits === 1 ? t("editOne") : t("editMany") })
+      : "");
+  }
+
+  function hasEdits(){
+    return originalRoot !== null && countEdits(root, originalRoot) > 0;
+  }
+  function targetValue(t){ return t.parent === null ? root : t.parent[t.parentKey]; }
+  function setTargetValue(t, v){
+    if(t.parent === null) root = v; else t.parent[t.parentKey] = v;
+  }
+
+  async function loadFile(f){
+    try{
+      var buf = await f.arrayBuffer();
+      var bytes = new Uint8Array(buf);
+      var trailing = 0, warnings = [];
+      var isXML = /\.xml$/i.test(f.name);
+      var isBin = /\.(bin|msgpack)$/i.test(f.name);
+      if(!isXML && !isBin){
+        var head = new TextDecoder("utf-8").decode(bytes.subarray(0, 256))
+                     .replace(/^\uFEFF/, "").trimStart();
+        isXML = head[0] === "<";
+      }
+      if(isXML){
+        var parsed = parseXMLValue(new TextDecoder("utf-8").decode(bytes));
+        root = parsed.value; warnings = parsed.warnings; sourceKind = "xml";
+      } else {
+        try{
+          var dec = decodeMsgPack(bytes);
+          root = dec.value; trailing = dec.trailing; sourceKind = "bin";
+        }catch(e1){
+          try{
+            root = JSON.parse(new TextDecoder("utf-8").decode(bytes));
+            sourceKind = "json";
+          }
+          catch(e2){ throw e1; }
+        }
+      }
+      fileName = f.name;
+      slot.classList.add("full");
+      slotLoadedFile = { name: f.name, kb: Math.max(1, Math.round(f.size / 1024)) };
+      updateSlotSub();
+      lastStats = statsOf(root);
+      lastTrailing = trailing;
+      lastWarnings = warnings;
+      baseStats = buildBaseStats();
+      originalRoot = cloneValue(root);
+      undoStack = [];
+      onlyModified = false;
+      qEl.value = "";
+      currentPath = null;
+      pathval.textContent = t("pathPlaceholder");
+      pathbar.classList.add("show");
+      setEnabled(true);
+      showTree();
+    }catch(e){
+      root = null; sourceKind = ""; originalRoot = null; undoStack = [];
+      onlyModified = false;
+      onlyModBtn.setAttribute("aria-pressed", "false");
+      onlyModBtn.textContent = t("onlyModified");
+      undoBtn.disabled = true;
+      setEnabled(false);
+      treeEl.hidden = true;
+      emptyEl.hidden = false;
+      pathbar.classList.remove("show");
+      statsError = { key: "loadError", msg: e.message };
+      renderStatsError();
+    }
+  }
+
+  slot.addEventListener("click", function(){ input.click(); });
+  slot.addEventListener("keydown", function(e){
+    if(e.key === "Enter" || e.key === " "){ e.preventDefault(); input.click(); }
+  });
+  input.addEventListener("change", function(){ if(input.files[0]) loadFile(input.files[0]); });
+  slot.addEventListener("dragover", function(e){ e.preventDefault(); slot.classList.add("over"); });
+  slot.addEventListener("dragleave", function(){ slot.classList.remove("over"); });
+  slot.addEventListener("drop", function(e){
+    e.preventDefault(); slot.classList.remove("over");
+    var f = e.dataTransfer.files[0]; if(f) loadFile(f);
+  });
+
+  var debounce = null;
+  qEl.addEventListener("input", function(){
+    clearTimeout(debounce);
+    debounce = setTimeout(showTree, 160);
+  });
+
+  function setAllOpen(open){
+    treeEl.querySelectorAll("details").forEach(function(d){ d.open = open; });
+  }
+  document.getElementById("expand").addEventListener("click", function(){ setAllOpen(true); });
+  document.getElementById("collapse").addEventListener("click", function(){
+    setAllOpen(false);
+    var first = treeEl.querySelector("details");
+    if(first) first.open = true;
+  });
+  document.getElementById("reset").addEventListener("click", function(){
+    qEl.value = "";
+    onlyModified = false;
+    showTree();
+  });
+  onlyModBtn.addEventListener("click", function(){
+    onlyModified = !onlyModified;
+    showTree();
+  });
+
+  // ---- Editor inline di un valore ----
+  // Il tipo non si può cambiare: resta quello scritto nel file, si modifica
+  // solo il valore.
+
+  function cancelEditor(){
+    if(!editingLeaf) return;
+    editingLeaf.innerHTML = editingLeaf._origHtml;
+    editingLeaf.classList.remove("editing");
+    editingLeaf = null;
+  }
+
+  function openEditor(leaf, target){
+    if(editingLeaf === leaf) return;
+    cancelEditor();
+    var current = targetValue(target);
+    leaf._origHtml = leaf.innerHTML;
+    editingLeaf = leaf;
+    leaf.classList.add("editing");
+    selectPath(target.path);
+
+    var form = document.createElement("form");
+    form.className = "editor";
+    var head = document.createElement("div");
+    head.className = "edpath";
+    head.textContent = t("editorType", { path: target.path || t("rootLabel"),
+                                         type: typeLabel(typeOf(current)) });
+    form.appendChild(head);
+
+    var row = document.createElement("div");
+    row.className = "edrow";
+    var initial = editableText(current);
+    var field;
+    if(initial.length > 60 || initial.indexOf("\n") !== -1){
+      field = document.createElement("textarea");
+      field.rows = 3;
+    } else {
+      field = document.createElement("input");
+      field.type = "text";
+    }
+    field.value = initial;
+    field.setAttribute("aria-label",
+      t("newValueAria", { path: target.path || target.key || t("rootWord") }));
+    field.autocomplete = "off";
+    field.spellcheck = false;
+    row.appendChild(field);
+
+    var saveBtn = document.createElement("button");
+    saveBtn.type = "submit";
+    saveBtn.textContent = t("save");
+    row.appendChild(saveBtn);
+    var cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.className = "ghost";
+    cancelBtn.textContent = t("cancel");
+    row.appendChild(cancelBtn);
+    form.appendChild(row);
+
+    var hint = document.createElement("div");
+    hint.className = "edhint";
+    form.appendChild(hint);
+    var errBox = document.createElement("div");
+    errBox.className = "ederr";
+    errBox.setAttribute("aria-live", "polite");
+    form.appendChild(errBox);
+
+    hint.textContent = t("hint_" + typeOf(current));
+    cancelBtn.addEventListener("click", function(){ cancelEditor(); });
+    form.addEventListener("keydown", function(e){
+      if(e.key === "Escape"){ e.preventDefault(); cancelEditor(); }
+    });
+    form.addEventListener("submit", function(e){
+      e.preventDefault();
+      var newValue;
+      try{
+        newValue = parseEditedValue(field.value, typeOf(current), current, target.path);
+      }catch(err){
+        errBox.textContent = err.message;
+        errBox.classList.add("show");
+        field.focus();
+        return;
+      }
+      if(scalarEqual(newValue, current)){ cancelEditor(); return; }
+      undoStack.push({ parent: target.parent, parentKey: target.parentKey,
+                       oldValue: current, path: target.path });
+      setTargetValue(target, newValue);
+      editingLeaf = null;
+      showTree(true);
+    });
+
+    leaf.innerHTML = "";
+    leaf.appendChild(form);
+    field.focus();
+    field.select();
+  }
+
+  undoBtn.addEventListener("click", function(){
+    var last = undoStack.pop();
+    if(!last) return;
+    cancelEditor();
+    setTargetValue(last, last.oldValue);
+    showTree(true);
+    selectPath(last.path);
+  });
+
+  treeEl.addEventListener("click", function(e){
+    var editBtn = e.target.closest(".editbtn");
+    if(editBtn){
+      var leaf = editBtn.closest(".leaf");
+      var target = editTargets[Number(editBtn.getAttribute("data-edit"))];
+      if(leaf && target) openEditor(leaf, target);
+      return;
+    }
+    if(e.target.closest(".editor")) return;
+    var node = e.target.closest("[data-path]");
+    if(!node) return;
+    selectPath(node.getAttribute("data-path"));
+  });
+  treeEl.addEventListener("dblclick", function(e){
+    if(e.target.closest(".editor") || e.target.closest(".editbtn")) return;
+    var leaf = e.target.closest(".leaf");
+    if(!leaf) return;
+    var btn = leaf.querySelector(".editbtn");
+    if(btn) btn.click();
+  });
+
+  function copyText(text, btn){
+    function done(){
+      btn.textContent = t("copied");
+      setTimeout(function(){ btn.textContent = t("copy"); }, 1400);
+    }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done, function(){ fallback(); });
+    } else fallback();
+    function fallback(){
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try{ document.execCommand("copy"); done(); }catch(e){}
+      ta.remove();
+    }
+  }
+  document.getElementById("copypath").addEventListener("click", function(){
+    copyText(currentPath === null ? pathval.textContent : currentPath, this);
+  });
+  function downloadBlob(blob, name){
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+  }
+  function stem(){
+    return fileName.replace(/\.[^.]+$/, "") || t("defaultStem");
+  }
+  document.getElementById("downloadbin").addEventListener("click", function(){
+    if(root === null) return;
+    try{
+      var bytes = encodeMsgPack(root);
+      // Con modifiche fatte qui dentro il nome dice "-modificato"; da un
+      // .bin senza modifiche "-ricostruito", per non confonderlo con
+      // l'originale; da XML prende il nome dell'XML.
+      var name = stem() + (hasEdits() ? t("suffixModified")
+                                       : sourceKind === "bin" ? t("suffixRebuilt") : "") + ".bin";
+      downloadBlob(new Blob([bytes], { type: "application/octet-stream" }), name);
+    }catch(e){
+      statsError = { key: "binError", msg: e.message };
+      renderStatsError();
+    }
+  });
+  document.getElementById("download").addEventListener("click", function(){
+    if(root === null) return;
+    downloadBlob(new Blob([toXML(root)], { type: "application/xml;charset=utf-8" }),
+                 stem() + (hasEdits() ? t("suffixModified") : "") + ".xml");
+  });
+}
+
+if(typeof module !== "undefined"){
+  module.exports = { decodeMsgPack: decodeMsgPack, encodeMsgPack: encodeMsgPack,
+                     renderTree: renderTree, toXML: toXML, parseXMLValue: parseXMLValue,
+                     statsOf: statsOf, fmtVal: fmtVal, cloneValue: cloneValue,
+                     countEdits: countEdits, editableText: editableText,
+                     parseEditedValue: parseEditedValue,
+                     setDisplayLanguage: setDisplayLanguage, LANGUAGES: LANGUAGES,
+                     FloatVal: FloatVal, BinVal: BinVal,
+                     ExtVal: ExtVal, TimestampVal: TimestampVal };
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,503 @@
+<!doctype html>
+<!-- Nome file: comparator.html -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<!-- Icona della scheda del browser: SVG incorporato nel file (data URI),
+     nessuna risorsa esterna. C3, diff diviso: riquadro bianco su fondo
+     grigio scuro, righe grigie a sinistra, righe bianche a destra con
+     quella centrale e la freccia in rosso morbido. -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23333333'/%3E%3Crect x='10' y='16' width='44' height='32' rx='5' fill='none' stroke='%23f2f2f2' stroke-width='4'/%3E%3Cpath d='M32 16v32' stroke='%23a8a8a8' stroke-width='3'/%3E%3Crect x='16' y='21.5' width='11' height='3.5' fill='%23a8a8a8'/%3E%3Crect x='16' y='30.25' width='11' height='3.5' fill='%23a8a8a8'/%3E%3Crect x='16' y='39' width='11' height='3.5' fill='%23a8a8a8'/%3E%3Crect x='37' y='21.5' width='11' height='3.5' fill='%23f2f2f2'/%3E%3Crect x='37' y='30.25' width='11' height='3.5' fill='%23d95f5f'/%3E%3Crect x='37' y='39' width='11' height='3.5' fill='%23f2f2f2'/%3E%3Cpath d='M28.5 27L37 32l-8.5 5z' fill='%23d95f5f'/%3E%3C/svg%3E">
+<title>Savegame Comparator</title>
+<style>
+  :root{--bg:#161616;--card:#212121;--card2:#2a2a2a;--ink:#f2f2f2;--muted:#b5b5b5;--accent:#a8a8a8;--accent2:#e58a8a;--line:#3d3d3d;--select:#d95f5f;--select-ink:#e58a8a;--sel:#543030}
+  *{box-sizing:border-box}
+  /* Selezione del testo: rosso morbido, non fastidioso. */
+  ::selection{background:var(--select);color:#1a1a1a}
+  html{min-height:100%;background:var(--bg)}
+  /* Sfondo unico per tutta la pagina: il gradiente è ancorato alla
+     finestra (fixed) e non si ripete mai, anche con tabelle lunghe. */
+  body{margin:0;min-height:100vh;min-height:100dvh;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(900px 500px at 80% -10%,#333333,transparent),var(--bg);background-repeat:no-repeat;background-attachment:fixed;color:var(--ink);padding:20px;padding-bottom:max(20px,env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+  main{max-width:980px;margin:0 auto}
+  .top{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+  /* Colonna flex: il tasto indietro è un elemento flex come la tendina
+     lingua, non inline, così la baseline del testo non può spostarlo
+     di qualche pixel rispetto alla tendina a seconda del browser.
+     Entrambi hanno stessa altezza (40px) e nessun margin-top: stanno
+     a 20px dall'alto (padding del body), come in index.html ed editor.html, con
+     bordi superiore e inferiore e centro verticale coincidenti. Tra
+     il bordo inferiore dei controlli e l'inizio del titolo ci sono
+     12px (2px di margin-bottom qui + 10px di margin-top del titolo),
+     la stessa distanza di editor.html (gap di riga 10px + margin 2px). */
+  .top-left{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+  /* Torna al menu: collegamento normale allo stesso livello del selettore
+     lingua, così il browser carica proprio index.html. */
+  .back{display:flex;align-items:center;height:40px;min-height:40px;margin-bottom:2px;background:var(--card);border:1px solid var(--line);border-radius:999px;color:var(--ink);padding:10px 18px;font-size:14.5px;font-weight:600;line-height:1.2;text-decoration:none;white-space:nowrap}
+  .back:hover{border-color:var(--select)}
+  .back:focus-visible{outline:2px solid var(--select);outline-offset:2px}
+  h1{display:flex;align-items:center;gap:10px;font-size:26px;line-height:1.15;margin:10px 0 6px}
+  .title-icon{width:34px;height:34px;flex:none}
+  #h1Text{min-width:0;overflow-wrap:break-word}
+  /* Tendina lingua personalizzata, identica a editor.html e index.html: pillola
+     compatta alta 40px, padding 10px 18px, testo 14.5px semibold e
+     freccia da 12px staccata dal nome di 8px. */
+  .langwrap{position:relative;flex:none;height:40px}
+  .langbtn{display:flex;align-items:center;gap:8px;height:40px;min-height:40px;padding:10px 18px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:999px;cursor:pointer;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14.5px;font-weight:600;line-height:1.2}
+  .langbtn:hover{border-color:var(--select)}
+  .langbtn:focus-visible{outline:2px solid var(--select);outline-offset:2px}
+  /* La larghezza è quella del nome più lungo (Italiano): il pulsante
+     non cambia misura cambiando lingua. */
+  .langlabel{display:grid}
+  .langlabel>*{grid-area:1/1}
+  .langsizer{visibility:hidden}
+  .langbtn .chev{color:var(--muted);font-size:12px;width:12px;height:12px;line-height:12px;text-align:center;flex:none}
+  .langmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:20;min-width:196px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 28px rgba(0,0,0,.20);padding:6px}
+  .langmenu[hidden]{display:none}
+  .langmenu button{display:flex;align-items:center;gap:10px;width:100%;min-height:0;background:transparent;border:0;border-radius:9px;padding:10px 12px;cursor:pointer;color:var(--ink);font-family:inherit;font-weight:600;text-align:left;font-size:14.5px;line-height:1.2}
+  .langmenu button:hover,.langmenu button:focus-visible{background:var(--card2);outline:none}
+  .langmenu button[aria-selected="true"]{background:var(--sel)}
+  .langmenu .check{margin-left:auto;color:var(--select-ink);font-weight:700}
+  p.sub{color:var(--muted);margin:0 0 18px;line-height:1.45}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:640px){.grid{grid-template-columns:1fr}h1{font-size:22px}.title-icon{width:30px;height:30px}}
+  .slot{background:var(--card);border:1.5px dashed var(--line);border-radius:16px;padding:18px;text-align:center;cursor:pointer;transition:.15s}
+  .slot:hover,.slot.over{border-color:var(--select);background:var(--card2)}
+  .slot:focus-visible{outline:2px solid var(--select);outline-offset:2px}
+  .slot b{display:block;font-size:17px;margin-bottom:4px}
+  .slot span{color:var(--muted);font-size:13px;word-break:break-all}
+  .slot.full{border-style:solid;border-color:var(--select)}
+  .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0}
+  button{background:var(--accent);color:#1a1a1a;border:0;border-radius:999px;padding:11px 22px;font-weight:700;font-size:15px;cursor:pointer;min-height:44px}
+  button:disabled{opacity:.4;cursor:default}
+  button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+  button.ghost:hover{border-color:var(--select)}
+  button:focus-visible{outline:2px solid var(--select);outline-offset:2px}
+  label.check{color:var(--muted);font-size:14px;display:flex;gap:7px;align-items:center;cursor:pointer;min-height:44px;padding:6px 2px}
+  label.check input{width:18px;height:18px;flex:none;accent-color:var(--select)}
+  /* Funzioni bloccate finché non sono caricati entrambi i file:
+     stesso velo del pulsante disabilitato (opacity .4). */
+  label.check.disabled{opacity:.4;cursor:default}
+  label.check input:disabled{cursor:default}
+  input[type=search]{flex:1;min-width:180px;min-height:44px;background:var(--card);border:1px solid var(--line);border-radius:999px;color:var(--ink);padding:10px 16px;font-size:14px}
+  input[type=search]:disabled{opacity:.4;cursor:default}
+  input[type=search]:focus-visible{outline:2px solid var(--select);outline-offset:2px}
+  #summary{color:var(--muted);margin:6px 0 12px;line-height:1.5}
+  #summary b{color:var(--ink)}
+  .tablewrap{overflow:hidden;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+  table{border-collapse:collapse;width:100%;font-size:13px;table-layout:fixed}
+  th{position:sticky;top:0;background:var(--card2);text-align:left;padding:10px 12px;color:var(--muted)}
+  th:first-child{width:42%}
+  td{padding:8px 12px;border-top:1px solid var(--line);vertical-align:top;word-break:break-word}
+  td.path{font-family:ui-monospace,Menlo,monospace;color:#d4d4d4;word-break:break-all}
+  /* A (prima) in grigio neutro, B (dopo) nel rosso morbido di selezione:
+     la distinzione resta chiara con la nuova palette. */
+  td.a{color:#c9c9c9} td.b{color:var(--select-ink)}
+  .empty{padding:34px;text-align:center;color:var(--muted)}
+  .err{color:var(--accent2)}
+  footer{color:var(--muted);font-size:12.5px;margin-top:16px;line-height:1.5}
+  /* Firma separata dalla nota sopra con un ulteriore a capo:
+     10px di base + una riga vuota (1.5em = line-height). */
+  .signature{color:var(--muted);font-size:12.5px;margin-top:calc(10px + 1.5em);line-height:1.5;text-align:center}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div class="top-left">
+      <a class="back" href="index.html">← Savegame Tools</a>
+      <h1 id="h1"><svg class="title-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect width="64" height="64" rx="14" fill="#333333"/><rect x="10" y="16" width="44" height="32" rx="5" fill="none" stroke="#f2f2f2" stroke-width="4"/><path d="M32 16v32" stroke="#a8a8a8" stroke-width="3"/><rect x="16" y="21.5" width="11" height="3.5" fill="#a8a8a8"/><rect x="16" y="30.25" width="11" height="3.5" fill="#a8a8a8"/><rect x="16" y="39" width="11" height="3.5" fill="#a8a8a8"/><rect x="37" y="21.5" width="11" height="3.5" fill="#f2f2f2"/><rect x="37" y="30.25" width="11" height="3.5" fill="#d95f5f"/><rect x="37" y="39" width="11" height="3.5" fill="#f2f2f2"/><path d="M28.5 27L37 32l-8.5 5z" fill="#d95f5f"/></svg><span id="h1Text">Savegame Comparator</span></h1>
+    </div>
+    <div class="langwrap">
+      <button type="button" class="langbtn" id="langbtn" aria-haspopup="listbox" aria-expanded="false" aria-label="Display language">
+        <span class="langlabel"><span id="langname">English</span><span class="langsizer" aria-hidden="true">Italiano</span></span><span class="chev" aria-hidden="true">▾</span>
+      </button>
+      <div class="langmenu" id="langmenu" role="listbox" aria-label="Display language" hidden>
+        <button type="button" role="option" data-lang="en" aria-selected="true"><span>English</span><span class="check" aria-hidden="true">✓</span></button>
+        <button type="button" role="option" data-lang="it" aria-selected="false"><span>Italiano</span><span class="check" aria-hidden="true"></span></button>
+      </div>
+    </div>
+  </div>
+  <p class="sub" id="sub">Load two <b>.bin</b> files in MessagePack format. This tool show <b>every changed value</b>, with its full path, the value before and the value after.</p>
+
+  <div class="grid">
+    <div class="slot" id="slotA" role="button" tabindex="0"><b id="slotATitle">Savegame A (before)</b><span id="hintA">Tap to choose the file, or drag it here</span></div>
+    <div class="slot" id="slotB" role="button" tabindex="0"><b id="slotBTitle">Savegame B (after)</b><span id="hintB">Tap to choose the file, or drag it here</span></div>
+  </div>
+  <input type="file" id="fileA" hidden>
+  <input type="file" id="fileB" hidden>
+
+  <div class="bar">
+    <button id="go" disabled>Compare</button>
+    <label class="check disabled" id="noiseWrap"><input type="checkbox" id="noise" checked disabled><span id="noiseLabel">Hide the “noise” (time, salt, hash, timer…)</span></label>
+    <input type="search" id="q" placeholder="Search a path" disabled>
+    <button class="ghost" id="export" disabled>Download list .txt</button>
+  </div>
+
+  <div id="summary"></div>
+  <div class="tablewrap"><div class="empty" id="empty">No comparison yet. Load the two files and press <b>Compare</b>.</div>
+  <table id="tbl" hidden><thead><tr><th id="thPath">Path</th><th id="thA">A (before)</th><th id="thB">B (after)</th></tr></thead><tbody id="rows"></tbody></table></div>
+
+  <footer id="footer">This tool only reads: it does not modify your savegames. If a value appears only in B, you’ll see “— absent —” in A: that happens, for example, the first time you obtain something.</footer>
+  <div class="signature" id="signature">Made by Værkor</div>
+</main>
+
+<script>
+// ---- Lingue / Languages ----
+// Solo l'interfaccia viene tradotta: nomi dei campi e valori dei salvataggi
+// restano esattamente come sono nel file.
+const I18N={
+  en:{
+    title:"Savegame Comparator",
+    h1:"Savegame Comparator",
+    sub:"Load two <b>.bin</b> files in MessagePack format. This tool show <b>every changed value</b>, with its full path, the value before and the value after.",
+    slotA:"Savegame A (before)",
+    slotB:"Savegame B (after)",
+    slotHint:"Tap to choose the file, or drag it here",
+    compare:"Compare",
+    noise:"Hide the “noise” (time, salt, hash, timer…)",
+    searchPh:"Search a path",
+    exportBtn:"Download list .txt",
+    emptyInitial:"No comparison yet. Load the two files and press <b>Compare</b>.",
+    emptyNone:"No changed values with these filters.",
+    thPath:"Path", thA:"A (before)", thB:"B (after)",
+    footer:"This tool only reads: it does not modify your savegames. If a value appears only in B, you’ll see “— absent —” in A: that happens, for example, the first time you obtain something.",
+    signature:"Made by Værkor",
+    absent:"— absent —",
+    binary:n=>"<binary data: "+n+" bytes>",
+    summary:(total,noiseCount,shown)=>"<b>"+total+"</b> changed values in total"+
+      (noiseCount?" · <b>"+noiseCount+"</b> of “noise” (time, salt, hash, timer…)":"")+
+      " · you are seeing <b>"+shown+"</b>.",
+    errTruncated:"Truncated file or not MessagePack",
+    errByte:hex=>"Unrecognized MessagePack byte: 0x"+hex,
+    errRead:msg=>"I can’t read one of the two files: "+msg+". Check that they are MessagePack savegames (.bin).",
+    exportHeader:n=>"Savegames comparison — "+n+" changed values",
+    exportFile:"savegames-comparison.txt",
+    langLabel:"Display language"
+  },
+  it:{
+    title:"Comparatore Salvataggi",
+    h1:"Comparatore Salvataggi",
+    sub:"Carica due file <b>.bin</b> in formato MessagePack. Questo strumento mostra <b>ogni valore cambiato</b>, con il suo percorso completo, il valore prima e il valore dopo.",
+    slotA:"Salvataggio A (prima)",
+    slotB:"Salvataggio B (dopo)",
+    slotHint:"Tocca per scegliere il file, o trascinalo qui",
+    compare:"Confronta",
+    noise:"Nascondi il “rumore” (time, salt, hash, timer…)",
+    searchPh:"Cerca un percorso",
+    exportBtn:"Scarica elenco .txt",
+    emptyInitial:"Nessun confronto ancora. Carica i due file e premi <b>Confronta</b>.",
+    emptyNone:"Nessun valore cambiato con questi filtri.",
+    thPath:"Percorso", thA:"A (prima)", thB:"B (dopo)",
+    footer:"Lo strumento legge soltanto: non modifica i salvataggi. Se un valore compare solo in B, in A vedrai “— assente —”: succede per esempio la prima volta che ottieni qualcosa.",
+    signature:"Realizzato da Værkor",
+    absent:"— assente —",
+    binary:n=>"<dati binari: "+n+" byte>",
+    summary:(total,noiseCount,shown)=>"<b>"+total+"</b> valori cambiati in totale"+
+      (noiseCount?" · <b>"+noiseCount+"</b> di “rumore” (time, salt, hash, timer…)":"")+
+      " · ne stai vedendo <b>"+shown+"</b>.",
+    errTruncated:"File troncato o non MessagePack",
+    errByte:hex=>"Byte MessagePack non riconosciuto: 0x"+hex,
+    errRead:msg=>"Non riesco a leggere uno dei due file: "+msg+". Controlla che siano salvataggi MessagePack (.bin).",
+    exportHeader:n=>"Confronto salvataggi — "+n+" valori cambiati",
+    exportFile:"confronto-salvataggi.txt",
+    langLabel:"Lingua di visualizzazione"
+  }
+};
+// Lingue in ordine alfabetico, solo nome (niente bandiere, niente
+// sigle); English è la lingua predefinita, come in editor.html e index.html.
+const LANGUAGES=[
+  {code:"en",name:"English"},
+  {code:"it",name:"Italiano"}
+];
+// Eredità lingua dal menu: ?lang=en oppure ?lang=it nell'URL.
+// Senza parametro (o con un valore non valido) resta English.
+let lang="en";
+if(typeof location!=="undefined"){
+  const fromMenu=new URLSearchParams(location.search).get("lang");
+  if(LANGUAGES.some(l=>l.code===fromMenu)) lang=fromMenu;
+}
+function t(key){ return I18N[lang][key]; }
+function makeError(key,arg){
+  const v=I18N[lang][key];
+  const e=new Error(typeof v==="function"?v(arg):v);
+  e.i18nKey=key; e.i18nArg=arg;
+  return e;
+}
+
+// ---- Decoder MessagePack (sola lettura) ----
+function decodeMsgPack(bytes){
+  let pos=0; const dv=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  function need(n){ if(pos+n>bytes.length) throw makeError("errTruncated"); }
+  function str(n){ need(n); const s=new TextDecoder("utf-8").decode(bytes.subarray(pos,pos+n)); pos+=n; return s; }
+  function bin(n){ need(n); const b=bytes.subarray(pos,pos+n); pos+=n;
+    let h=0; for(const x of b) h=((h*31)+x)>>>0;
+    return {__bin:n,__h:h.toString(16)}; }
+  function ext(n){ need(n+1); const t=dv.getInt8(pos); pos+=1;
+    if(t===-1){ // timestamp MessagePack
+      if(n===4){ const s=dv.getUint32(pos); pos+=4; return stamp(s,0); }
+      if(n===8){ const hi=dv.getUint32(pos), lo=dv.getUint32(pos+4); pos+=8;
+        return stamp((hi&0x3)*4294967296+lo, hi>>>2); }
+      if(n===12){ const ns=dv.getUint32(pos); const s=Number(dv.getBigInt64(pos+4)); pos+=12; return stamp(s,ns); }
+    }
+    return bin(n);
+  }
+  function stamp(sec,ns){
+    const ms=sec*1000+Math.floor(ns/1e6);
+    const iso=new Date(ms).toISOString().replace(/\.\d{3}Z$/,"Z");
+    return iso+" ("+(sec+ns/1e9).toFixed(3)+")";
+  }
+  function arr(n){ const a=[]; for(let i=0;i<n;i++) a.push(read()); return a; }
+  function map(n){ const o={}; for(let i=0;i<n;i++){ const k=read(); o[String(k)]=read(); } return o; }
+  function read(){
+    need(1); const b=bytes[pos++];
+    if(b<=0x7f) return b;
+    if(b>=0xe0) return b-0x100;
+    if((b&0xf0)===0x80) return map(b&0x0f);
+    if((b&0xf0)===0x90) return arr(b&0x0f);
+    if((b&0xe0)===0xa0) return str(b&0x1f);
+    switch(b){
+      case 0xc0: return null;
+      case 0xc2: return false;
+      case 0xc3: return true;
+      case 0xc4: need(1); return bin(bytes[pos++]);
+      case 0xc5: need(2); {const n=dv.getUint16(pos);pos+=2;return bin(n);}
+      case 0xc6: need(4); {const n=dv.getUint32(pos);pos+=4;return bin(n);}
+      case 0xc7: need(1); {const n=bytes[pos++];return ext(n);}
+      case 0xc8: need(2); {const n=dv.getUint16(pos);pos+=2;return ext(n);}
+      case 0xc9: need(4); {const n=dv.getUint32(pos);pos+=4;return ext(n);}
+      case 0xca: need(4); {const v=dv.getFloat32(pos);pos+=4;return v;}
+      case 0xcb: need(8); {const v=dv.getFloat64(pos);pos+=8;return v;}
+      case 0xcc: need(1); return bytes[pos++];
+      case 0xcd: need(2); {const v=dv.getUint16(pos);pos+=2;return v;}
+      case 0xce: need(4); {const v=dv.getUint32(pos);pos+=4;return v;}
+      case 0xcf: need(8); {const v=dv.getBigUint64(pos);pos+=8;return v<=9007199254740991n?Number(v):v.toString();}
+      case 0xd0: need(1); {const v=dv.getInt8(pos);pos+=1;return v;}
+      case 0xd1: need(2); {const v=dv.getInt16(pos);pos+=2;return v;}
+      case 0xd2: need(4); {const v=dv.getInt32(pos);pos+=4;return v;}
+      case 0xd3: need(8); {const v=dv.getBigInt64(pos);pos+=8;return v<=9007199254740991n&&v>=-9007199254740991n?Number(v):v.toString();}
+      case 0xd4: return ext(1);
+      case 0xd5: return ext(2);
+      case 0xd6: return ext(4);
+      case 0xd7: return ext(8);
+      case 0xd8: return ext(16);
+      case 0xd9: need(1); return str(bytes[pos++]);
+      case 0xda: need(2); {const n=dv.getUint16(pos);pos+=2;return str(n);}
+      case 0xdb: need(4); {const n=dv.getUint32(pos);pos+=4;return str(n);}
+      case 0xdc: need(2); {const n=dv.getUint16(pos);pos+=2;return arr(n);}
+      case 0xdd: need(4); {const n=dv.getUint32(pos);pos+=4;return arr(n);}
+      case 0xde: need(2); {const n=dv.getUint16(pos);pos+=2;return map(n);}
+      case 0xdf: need(4); {const n=dv.getUint32(pos);pos+=4;return map(n);}
+      default: throw makeError("errByte",b.toString(16));
+    }
+  }
+  const v=read();
+  return v;
+}
+
+// ---- Confronto ricorsivo ----
+const ABSENT=Symbol("absent");
+function isObj(v){ return v!==null && typeof v==="object" && !Array.isArray(v); }
+function diff(a,b,path,out){
+  if(isObj(a)&&isObj(b)){
+    const keys=new Set([...Object.keys(a),...Object.keys(b)]);
+    for(const k of keys) diff(k in a?a[k]:ABSENT, k in b?b[k]:ABSENT, path?path+"."+k:k, out);
+    return;
+  }
+  if(Array.isArray(a)&&Array.isArray(b)){
+    const n=Math.max(a.length,b.length);
+    for(let i=0;i<n;i++) diff(i<a.length?a[i]:ABSENT, i<b.length?b[i]:ABSENT, path+"["+i+"]", out);
+    return;
+  }
+  if(a===ABSENT||b===ABSENT){
+    const v=a===ABSENT?b:a;
+    if(isObj(v)){ for(const k of Object.keys(v)) diff(a===ABSENT?ABSENT:v[k], b===ABSENT?ABSENT:v[k], path?path+"."+k:k, out); return; }
+    if(Array.isArray(v)){ v.forEach((x,i)=>diff(a===ABSENT?ABSENT:x, b===ABSENT?ABSENT:x, path+"["+i+"]", out)); return; }
+    out.push({path,a,b}); return;
+  }
+  if(JSON.stringify(a)!==JSON.stringify(b)) out.push({path,a,b});
+}
+const NOISE=/(^|[._])(time|timestamp|salt|hash|timer|last|play_?time|date|seed|nonce|session)/i;
+function fmt(v){
+  if(v===ABSENT) return t("absent");
+  if(v&&typeof v==="object"&&"__bin" in v) return t("binary")(v.__bin);
+  if(typeof v==="string") return JSON.stringify(v);
+  return String(v);
+}
+
+// ---- Interfaccia ----
+if(typeof document!=="undefined" && document.getElementById("go")){
+  const $=id=>document.getElementById(id);
+  const files={A:null,B:null};
+  let results=[], hasCompared=false, lastError=null;
+
+  function esc(s){ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+  function wire(slotId,inputId,key){
+    const slot=$(slotId), input=$(inputId);
+    slot.addEventListener("click",()=>input.click());
+    slot.addEventListener("keydown",e=>{
+      if(e.key==="Enter"||e.key===" "){ e.preventDefault(); input.click(); }
+    });
+    input.addEventListener("change",()=>{ if(input.files[0]) setFile(key,input.files[0],slot); });
+    slot.addEventListener("dragover",e=>{e.preventDefault();slot.classList.add("over");});
+    slot.addEventListener("dragleave",()=>slot.classList.remove("over"));
+    slot.addEventListener("drop",e=>{e.preventDefault();slot.classList.remove("over");const f=e.dataTransfer.files[0];if(f)setFile(key,f,slot);});
+  }
+  // Finché manca uno dei due file, le funzioni operative restano bloccate
+  // (Compare, opzione rumore, edit box di filtro e download elenco).
+  // Il download si sblocca solo se c'è già un elenco da scaricare.
+  function updateControls(){
+    const ready=!!(files.A&&files.B);
+    $("go").disabled=!ready;
+    $("noise").disabled=!ready;
+    $("noiseWrap").classList.toggle("disabled",!ready);
+    $("q").disabled=!ready;
+    $("export").disabled=!ready||results.length===0;
+  }
+  function setFile(key,f,slot){
+    files[key]=f; slot.classList.add("full");
+    slot.querySelector("span").textContent=f.name+" · "+Math.round(f.size/1024)+" KB";
+    updateControls();
+  }
+  wire("slotA","fileA","A"); wire("slotB","fileB","B");
+  updateControls();
+
+  function render(){
+    if(!hasCompared) return [];
+    const hide=$("noise").checked;
+    const q=$("q").value.trim().toLowerCase();
+    const shown=results.filter(r=>(!hide||!NOISE.test(r.path))&&(!q||r.path.toLowerCase().includes(q)));
+    const noiseCount=results.filter(r=>NOISE.test(r.path)).length;
+    $("summary").innerHTML=t("summary")(results.length,noiseCount,shown.length);
+    const tb=$("rows"); tb.innerHTML="";
+    const frag=document.createDocumentFragment();
+    for(const r of shown){
+      const tr=document.createElement("tr");
+      for(const [cls,txt] of [["path",r.path],["a",fmt(r.a)],["b",fmt(r.b)]]){
+        const td=document.createElement("td"); td.className=cls; td.textContent=txt; tr.appendChild(td);
+      }
+      frag.appendChild(tr);
+    }
+    tb.appendChild(frag);
+    $("tbl").hidden=shown.length===0;
+    $("empty").hidden=shown.length!==0;
+    if(shown.length===0) $("empty").textContent=t("emptyNone");
+    updateControls();
+    return shown;
+  }
+  function renderError(){
+    if(!lastError) return;
+    let detail=lastError.message;
+    if(lastError.i18nKey){
+      const v=I18N[lang][lastError.i18nKey];
+      detail=typeof v==="function"?v(lastError.i18nArg):v;
+    }
+    $("summary").innerHTML='<span class="err">'+esc(t("errRead")(detail))+"</span>";
+  }
+
+  function applyLang(){
+    document.documentElement.lang=lang;
+    document.title=t("title");
+    // Il tasto indietro riporta al menu la lingua corrente, così
+    // tornando indietro il menu resta nella stessa lingua.
+    const back=document.querySelector(".back");
+    if(back) back.setAttribute("href","index.html?lang="+encodeURIComponent(lang));
+    const current=LANGUAGES.filter(l=>l.code===lang)[0];
+    $("langname").textContent=current.name;
+    $("langbtn").setAttribute("aria-label",t("langLabel"));
+    $("langmenu").setAttribute("aria-label",t("langLabel"));
+    $("langmenu").querySelectorAll("[data-lang]").forEach(btn=>{
+      const on=btn.getAttribute("data-lang")===lang;
+      btn.setAttribute("aria-selected",on?"true":"false");
+      btn.querySelector(".check").textContent=on?"✓":"";
+    });
+    $("h1Text").textContent=t("h1");
+    $("sub").innerHTML=t("sub");
+    $("slotATitle").textContent=t("slotA");
+    $("slotBTitle").textContent=t("slotB");
+    if(!files.A) $("hintA").textContent=t("slotHint");
+    if(!files.B) $("hintB").textContent=t("slotHint");
+    $("go").textContent=t("compare");
+    $("noiseLabel").textContent=t("noise");
+    $("q").placeholder=t("searchPh");
+    $("export").textContent=t("exportBtn");
+    $("thPath").textContent=t("thPath");
+    $("thA").textContent=t("thA");
+    $("thB").textContent=t("thB");
+    $("footer").textContent=t("footer");
+    $("signature").textContent=t("signature");
+    if(hasCompared) render();          // summary, tabella e "assente" nella nuova lingua
+    else $("empty").innerHTML=t("emptyInitial");
+    renderError();                      // eventuale errore già a schermo, ritradotto
+  }
+  // Tendina lingua personalizzata, stesso comportamento di editor.html e
+  // index.html: apertura sul pulsante, chiusura con click esterno, Escape o
+  // Tab, navigazione con le frecce tra le opzioni.
+  const langbtn=$("langbtn"), langmenu=$("langmenu");
+  function closeLangMenu(refocus){
+    if(langmenu.hidden) return;
+    langmenu.hidden=true;
+    langbtn.setAttribute("aria-expanded","false");
+    if(refocus) langbtn.focus();
+  }
+  langbtn.addEventListener("click",()=>{
+    if(langmenu.hidden){
+      langmenu.hidden=false;
+      langbtn.setAttribute("aria-expanded","true");
+      const sel=langmenu.querySelector('[aria-selected="true"]')||
+                langmenu.querySelector("[data-lang]");
+      if(sel) sel.focus();
+    } else closeLangMenu(false);
+  });
+  langmenu.querySelectorAll("[data-lang]").forEach(btn=>{
+    btn.addEventListener("click",()=>{
+      lang=btn.getAttribute("data-lang");
+      closeLangMenu(true);
+      applyLang();
+    });
+  });
+  langmenu.addEventListener("keydown",e=>{
+    const opts=Array.prototype.slice.call(langmenu.querySelectorAll("[data-lang]"));
+    const i=opts.indexOf(document.activeElement);
+    if(e.key==="Escape"){ e.preventDefault(); closeLangMenu(true); }
+    else if(e.key==="ArrowDown"){
+      e.preventDefault(); opts[(i+1)%opts.length].focus();
+    } else if(e.key==="ArrowUp"){
+      e.preventDefault(); opts[(i-1+opts.length)%opts.length].focus();
+    } else if(e.key==="Tab") closeLangMenu(false);
+  });
+  document.addEventListener("click",e=>{
+    if(!langmenu.hidden && !e.target.closest(".langwrap")) closeLangMenu(false);
+  });
+  // Applica subito la lingua ereditata dal menu (o English di
+  // default): interfaccia, titolo della scheda e tendina.
+  applyLang();
+  $("noise").addEventListener("change",render);
+  $("q").addEventListener("input",render);
+
+  $("go").addEventListener("click",async()=>{
+    try{
+      const [ba,bb]=await Promise.all([files.A.arrayBuffer(),files.B.arrayBuffer()]);
+      const a=decodeMsgPack(new Uint8Array(ba)), b=decodeMsgPack(new Uint8Array(bb));
+      results=[]; diff(a,b,"",results);
+      hasCompared=true; lastError=null;
+      render();
+    }catch(e){
+      lastError={i18nKey:e.i18nKey,i18nArg:e.i18nArg,message:e.message};
+      renderError();
+    }
+  });
+
+  $("export").addEventListener("click",()=>{
+    const lines=results.map(r=>r.path+"\n  A: "+fmt(r.a)+"\n  B: "+fmt(r.b)).join("\n\n");
+    const blob=new Blob([t("exportHeader")(results.length)+"\n\n"+lines+"\n"],{type:"text/plain"});
+    const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=t("exportFile"); a.click();
+    URL.revokeObjectURL(a.href);
+  });
+}
+if(typeof module!=="undefined") module.exports={decodeMsgPack,diff,fmt,ABSENT,NOISE};
+</script>
+</body>
+</html>
