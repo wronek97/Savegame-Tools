@@ -4,65 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<!--
-  Savegame Tools — menu con strumenti in file separati
-  ====================================================
-  Questo file è SOLO il menu iniziale: i due strumenti NON sono incorporati
-  qui dentro. I due pulsanti sono collegamenti normali (<a href="...">)
-  nella stessa scheda: premendone uno, il browser carica proprio l'altro
-  file HTML, come quando si passa da una pagina all'altra di un sito.
-  Per tornare al menu si usa il pulsante "Indietro" del browser, che
-  riporta a questo file; "Avanti" riapre lo strumento.
-  La lingua scelta nel menu viene ereditata dallo strumento tramite la
-  query string: i pulsanti puntano a comparator.html?lang=en
-  (o ?lang=it) e editor.html?lang=en (o ?lang=it), aggiornati
-  ogni volta che cambi lingua. Anche questo menu legge ?lang= all'avvio
-  (senza parametro, o con un valore non valido, parte in English), così
-  tornando indietro dal tool ritrovi la lingua che avevi scelto.
 
-  Per funzionare, i tre file devono stare TUTTI NELLA STESSA CARTELLA e
-  avere ESATTAMENTE questi nomi:
-
-      index.html      <- questo menu
-      editor.html     <- Savegame Editor
-      comparator.html <- Savegame Comparator
-
-  Se rinomini uno dei due strumenti, o lo sposti in un'altra cartella, il
-  pulsante corrispondente non lo troverà più (a meno di aggiornare l'href
-  qui sotto). Funziona in locale e offline: nessun server, nessuna rete.
-
-  Savegame Tools — menu with the tools in separate files
-  ======================================================
-  This file is ONLY the start menu: the two tools are NOT embedded in it.
-  The two buttons are ordinary links (<a href="...">) in the same tab:
-  pressing one makes the browser load the other HTML file itself, just
-  like moving from one page of a website to another. To return to the
-  menu, use the browser's Back button, which comes back to this file;
-  Forward reopens the tool.
-  The language chosen in the menu is inherited by the tool through the
-  query string: the buttons point to comparator.html?lang=en
-  (or ?lang=it) and editor.html?lang=en (or ?lang=it), updated
-  whenever you change language. This menu also reads ?lang= on startup
-  (with no parameter, or an invalid value, it starts in English), so
-  coming back from a tool you find the language you had chosen.
-
-  For it to work, all three files must sit IN THE SAME FOLDER and have
-  EXACTLY these names:
-
-      index.html      <- this menu
-      editor.html     <- Savegame Editor
-      comparator.html <- Savegame Comparator
-
-  If you rename either tool, or move it to another folder, the matching
-  button will no longer find it (unless you update the href below).
-  Works locally and offline: no server, no network.
--->
-<!-- Marchio personale Værkor: V bianca e æ nera contornata di rosso morbido,
-     sovrapposta al braccio destro della V; la base della æ (y=50) è allineata
-     esattamente alla punta inferiore della V (y=50). La æ è circa il 15% più
-     grande (font-size 32 -> 36.8, contorno in proporzione) e spostata
-     leggermente a sinistra (x 29 -> 27) così resta centrata sul braccio
-     destro e dentro il quadrato grigio. -->
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%233d3d3d'/%3E%3Cpath d='M6 13h10l10 23L36 13h10L30 50h-8z' fill='%23ffffff'/%3E%3Ctext x='27' y='50' font-family='Arial,Helvetica,sans-serif' font-size='36.8' font-weight='700' fill='%23111111' stroke='%23d95f5f' stroke-width='2.53' stroke-linejoin='round' paint-order='stroke'%3E%C3%A6%3C/text%3E%3C/svg%3E">
 <title>Savegame Tools</title>
 <style>
@@ -89,20 +31,15 @@
   }
   [hidden]{display:none !important}
   ::selection{background:var(--select);color:var(--select-ink)}
-  /* ---------- Schermata iniziale / Home screen ---------- */
+
   #home{
     max-width:860px; margin:0 auto;
-    /* Padding superiore 20px, come nei due strumenti: il bordo superiore
-       della tendina lingua dista 20px dal bordo superiore della pagina. */
+
     padding:20px 16px calc(32px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
   }
   #home h1{font-size:30px; margin:0 0 8px; line-height:1.2; text-align:center}
   #home p.sub{color:var(--muted); margin:0 0 30px; line-height:1.45; text-align:center}
-  /* Selettore lingua in alto a destra, uguale a quello degli strumenti:
-     pillola alta 40px, padding 10px 18px, testo 14.5px semibold con
-     line-height 1.2 e freccia da 12px staccata dal nome di 8px.
-     Il margin-bottom di 26px (18px + gli 8px tolti dal padding superiore)
-     tiene titolo e resto della pagina esattamente dov'erano. */
+
   .langrow{display:flex;justify-content:flex-end;margin-bottom:26px}
   .langwrap{position:relative;flex:none}
   .langbtn{
@@ -115,8 +52,7 @@
   }
   .langbtn:hover{border-color:var(--accent)}
   .langbtn:focus-visible{outline:2px solid var(--select);outline-offset:2px}
-  /* Come negli strumenti, la larghezza è quella del nome più lungo
-     (Italiano): il pulsante non cambia misura cambiando lingua. */
+
   .langlabel{display:grid}
   .langlabel>*{grid-area:1/1}
   .langsizer{visibility:hidden}
@@ -139,15 +75,9 @@
   .langmenu button[aria-selected="true"]{background:var(--sel)}
   .langmenu .check{margin-left:auto;color:var(--select);font-weight:700}
   .choices{display:grid; grid-template-columns:1fr 1fr; gap:16px}
-  /* Su mobile il padding superiore era già 20px: resta il margin-bottom
-     originale di 18px, così nulla si sposta. */
+
   @media(max-width:640px){ .choices{grid-template-columns:1fr} #home{padding-top:20px} .langrow{margin-bottom:18px} #home h1{font-size:26px} }
-  /* I "pulsanti" sono collegamenti <a> normali all'altro file HTML, nella
-     stessa scheda: il browser carica proprio quel file e il suo pulsante
-     Indietro riporta a questo menu.
-     The "buttons" are ordinary <a> links to the other HTML file, in the
-     same tab: the browser loads that file itself and its Back button
-     returns to this menu. */
+
   .choice{
     display:flex; flex-direction:column; align-items:center; gap:14px;
     padding:34px 20px 28px; min-height:210px;
@@ -170,7 +100,7 @@
   }
   .note{
     color:var(--muted); font-size:13px; line-height:1.55;
-    /* 26px + ~20px (un ulteriore a capo) sopra la firma */
+
     text-align:center; margin:46px auto 0; max-width:620px;
   }
   .note code{
@@ -196,13 +126,13 @@
     <p class="sub" data-i18n="sub">Everything you need to read, compare, and edit .bin save files in MessagePack format.</p>
     <div class="choices">
       <a class="choice" id="tool-comparator" href="comparator.html?lang=en">
-        <!-- C3: diff diviso, come la favicon del comparatore -->
+
         <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#3d3d3d"/><rect x="9" y="13" width="46" height="38" rx="5" fill="none" stroke="#f2f2f2" stroke-width="4"/><path d="M32 13v38" stroke="#9a9a9a" stroke-width="2.5"/><rect x="15" y="20" width="11" height="3.5" fill="#9a9a9a"/><rect x="15" y="30.5" width="11" height="3.5" fill="#9a9a9a"/><rect x="15" y="41" width="11" height="3.5" fill="#9a9a9a"/><rect x="38" y="20" width="11" height="3.5" fill="#f2f2f2"/><rect x="38" y="30.5" width="11" height="3.5" fill="#d95f5f"/><rect x="38" y="41" width="11" height="3.5" fill="#f2f2f2"/><path d="M28 27.8l7.5 4.45-7.5 4.45z" fill="#d95f5f"/></svg>
         <b>Savegame Comparator</b>
         <span data-i18n="comparisonDesc">Load two saves and see every value that changed.</span>
       </a>
       <a class="choice" id="tool-editor" href="editor.html?lang=en">
-        <!-- E2 pulita: dischetto senza æ, come la favicon dell'editor -->
+
         <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#3d3d3d"/><path d="M13 11h29l9 9v32H13z" fill="#f2f2f2"/><rect x="20" y="11" width="19" height="14" fill="#1c1c1c"/><rect x="20" y="35.5" width="24" height="3.5" fill="#d95f5f"/><rect x="20" y="39" width="24" height="13" fill="#9a9a9a"/></svg>
         <b>Savegame Editor</b>
         <span data-i18n="editorDesc">Open one save, browse and edit its fields, download it again.</span>
@@ -215,9 +145,6 @@
 (function(){
   "use strict";
 
-  /* Lingue del menu, in ordine alfabetico, solo nome (niente bandiere,
-     niente IT/GB); English è la lingua predefinita. Traduce solo il menu;
-     i nomi dei file non cambiano. */
   var LANGUAGES = [
     { code: "en", name: "English" },
     { code: "it", name: "Italiano" }
@@ -238,19 +165,14 @@
       note: "Realizzato da Værkor"
     }
   };
-  /* Lingua iniziale: ?lang=en oppure ?lang=it nell'indirizzo (così il
-     menu eredita la lingua tornando da uno strumento); senza parametro,
-     o con un valore non valido, English.
-     Initial language: ?lang=en or ?lang=it in the address (so the menu
-     inherits the language when coming back from a tool); with no
-     parameter, or an invalid value, English. */
+
   var lang = "en";
   try {
     var requestedLang = new URLSearchParams(window.location.search).get("lang");
     if (LANGUAGES.some(function(l){ return l.code === requestedLang; })) {
       lang = requestedLang;
     }
-  } catch (e) { /* resta English / stays English */ }
+  } catch (e) {  }
   function t(key){ return I18N[lang][key]; }
 
   var langbtn = document.getElementById("langbtn");
@@ -259,29 +181,17 @@
   var comparatorLink = document.getElementById("tool-comparator");
   var editorLink = document.getElementById("tool-editor");
 
-  /* Eredità della lingua: i pulsanti portano ?lang=<lingua corrente>,
-     così lo strumento si apre già nella lingua scelta nel menu.
-     Language inheritance: the buttons carry ?lang=<current language>,
-     so the tool opens already in the language chosen in the menu. */
   function updateToolLinks(){
     comparatorLink.href = "comparator.html?lang=" + lang;
     editorLink.href = "editor.html?lang=" + lang;
   }
-  /* Tiene anche l'indirizzo del menu allineato (?lang=...), così il
-     pulsante Indietro dal tool riporta qui nella stessa lingua. Su
-     file:// alcuni browser lo vietano: in quel caso si ignora, i
-     pulsanti portano comunque la lingua allo strumento.
-     Also keeps the menu address in sync (?lang=...), so the Back
-     button from a tool returns here in the same language. On file://
-     some browsers forbid it: then it is ignored, and the buttons
-     still carry the language to the tool. */
+
   function syncMenuUrl(){
     try {
       window.history.replaceState(null, "", "?lang=" + lang + window.location.hash);
-    } catch (e) { /* ignorato / ignored */ }
+    } catch (e) {  }
   }
 
-  /* ---------- Lingua / Language ---------- */
   function applyLanguage(){
     document.documentElement.lang = lang;
     document.querySelectorAll("[data-i18n]").forEach(function(el){

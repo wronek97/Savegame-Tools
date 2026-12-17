@@ -4,9 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<!-- Icona della scheda del browser (E2): dischetto bianco su quadrato
-     grigio scuro, etichetta grigia con linea rosso morbido; incorporata
-     nel file (nessuna risorsa esterna da caricare). -->
+
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232f2f2f'/%3E%3Cpath d='M15 11h23l11 11v31H15z' fill='%23ffffff'/%3E%3Crect x='23' y='11' width='17' height='15' fill='%232f2f2f'/%3E%3Crect x='21' y='35' width='22' height='18' fill='%238c8c8c'/%3E%3Crect x='25' y='39' width='14' height='3.5' fill='%23d95f5f'/%3E%3C/svg%3E">
 <title>Savegame Editor</title>
 <style>
@@ -31,9 +29,7 @@
   *{box-sizing:border-box}
   ::selection{background:var(--sel);color:var(--ink)}
   html{min-height:100%;background:var(--bg)}
-  /* Stesso sfondo del comparatore: gradiente grigio unico e continuo,
-     ancorato alla finestra (fixed) e mai ripetuto, anche con elenchi
-     lunghi; sotto resta il colore di base uniforme. */
+
   body{
     margin:0; min-height:100vh; min-height:100dvh;
     background:radial-gradient(900px 500px at 80% -10%,var(--glow),transparent),var(--bg);
@@ -43,18 +39,13 @@
     padding:20px 16px calc(20px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
   }
   main{max-width:980px;margin:0 auto}
-  /* Icona E2 nel titolo, come l'icona C3 nel comparatore: 34px,
-     10px dal testo, centrata verticalmente con il titolo. Il margine
-     superiore resta 2px (12px dai controlli con il gap della topbar). */
+
   h1{display:flex;align-items:center;gap:10px;font-size:25px;margin:2px 0 6px;line-height:1.2}
   .title-icon{width:34px;height:34px;flex:none}
   .title-text{min-width:0;overflow-wrap:break-word}
   .topbar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between}
   .topbar h1{flex:1 1 100%;order:3}
-  /* Torna al menu: collegamento normale, nella stessa scheda, al file
-     index.html che sta nella stessa cartella. */
-  /* Tasto indietro e tendina lingua condividono la stessa altezza (40px)
-     e lo stesso centro verticale: bordi superiore e inferiore allineati. */
+
   .backlink{
     display:inline-flex;align-items:center;align-self:center;
     height:40px;min-height:40px;padding:10px 18px;
@@ -68,18 +59,14 @@
     position:relative;flex:none;order:2;align-self:center;
     display:flex;align-items:center;height:40px;
   }
-  /* Dimensioni copiate dal selettore lingua del comparatore: pillola
-     alta 40px, padding 10px 18px, testo 14.5px semibold con line-height
-     1.2 e freccia da 12px staccata dal nome di 8px (18px di padding
-     destro + freccia da 12px + 8px = i 38px a destra del comparatore). */
+
   .langbtn{
     display:inline-flex;align-items:center;gap:8px;
     height:40px;min-height:40px;padding:10px 18px;
     font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
     font-size:14.5px;font-weight:600;line-height:1.2;
   }
-  /* Come la tendina del comparatore, la larghezza è quella del nome più
-     lungo (Italiano): il pulsante non cambia misura cambiando lingua. */
+
   .langlabel{display:grid}
   .langlabel>*{grid-area:1/1}
   .langsizer{visibility:hidden}
@@ -112,8 +99,7 @@
   .slot span{color:var(--muted);font-size:13.5px;word-break:break-all;line-height:1.45}
   .slot.full{border-style:solid;border-color:var(--ok)}
   .bar{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:16px 0 10px}
-  /* I due tasti di download restano sempre sulla stessa riga, anche con
-     le etichette inglesi più lunghe: al massimo vanno a capo insieme. */
+
   .download-group{display:flex;flex-wrap:nowrap;gap:9px;flex:none;max-width:100%}
   .download-group button{white-space:nowrap}
   button{
@@ -168,7 +154,7 @@
   }
   .demo .dval{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--num);font-size:13.5px}
   .demo .dtype{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 7px}
-  /* ---- Valori inscatolati, senza tag ---- */
+
   #tree{font-size:14px;line-height:1.45;word-break:break-word}
   #tree .node{
     border:1px solid var(--line);border-radius:12px;
@@ -338,11 +324,6 @@
 
 <script>
 
-// ---- Lingua di visualizzazione ----
-// Si traduce solo l'interfaccia: nomi dei contenitori e valori restano
-// esattamente come sono scritti nel file, in qualsiasi lingua.
-// Le lingue sono elencate in ordine alfabetico, con il solo nome;
-// per ora ci sono solo inglese e italiano, e la lingua di default è English.
 var LANGUAGES = [
   { code: "en", name: "English" },
   { code: "it", name: "Italiano" }
@@ -582,30 +563,19 @@ function t(key, vars){
   return s;
 }
 function setDisplayLanguage(code){ if(STRINGS[code]) LANG = code; }
-// Lingua ereditata dal menu: arrivando da index.html il
-// collegamento porta ?lang=en oppure ?lang=it, e l'editor si apre già in
-// quella lingua. Senza parametro (o con un valore non riconosciuto)
-// resta il default English.
+
 if(typeof location !== "undefined"){
   var requestedLang = new URLSearchParams(location.search).get("lang");
   if(requestedLang) setDisplayLanguage(requestedLang);
 }
-// Il tipo interno (e nell'XML) resta quello di sempre; qui si traduce solo
-// l'etichetta mostrata accanto al valore.
+
 function typeLabel(tipo){ return t("type_" + tipo); }
 
-// ---- Valori speciali: decimali, binari, timestamp ed ext restano distinguibili ----
-// Così l'XML esportato conserva il tipo esatto e il .bin ricostruito è fedele.
 function FloatVal(v, is32){ this.v = v; this.is32 = !!is32; }
 function BinVal(bytes){ this.bytes = bytes; }
 function ExtVal(code, bytes){ this.code = code; this.bytes = bytes; }
 function TimestampVal(sec, ns){ this.sec = sec; this.ns = ns; }
 
-// ---- Decoder MessagePack (sola lettura) ----
-// Oltre ai valori, il decoder ricorda il marcatore originale di ogni
-// campo. Così, riscrivendo il .bin, un intero salvato dal gioco come
-// int32/int64 resta int32/int64 (con i suoi byte nulli iniziali) invece
-// di essere accorciato nella forma MessagePack più corta.
 function decodeMsgPack(bytes){
   var pos = 0;
   var lastLayout = null;
@@ -626,7 +596,7 @@ function decodeMsgPack(bytes){
     layout.payloadLength = n;
     need(n + 1);
     var t = dv.getInt8(pos); pos += 1;
-    if(t === -1){ // timestamp MessagePack
+    if(t === -1){
       if(n === 4){ var s4 = dv.getUint32(pos); pos += 4; return new TimestampVal(s4, 0); }
       if(n === 8){
         var hi = dv.getUint32(pos), lo = dv.getUint32(pos + 4); pos += 8;
@@ -712,7 +682,6 @@ function decodeMsgPack(bytes){
            trailingBytes: bytes.slice(pos) };
 }
 
-// ---- Tipi e formattazione ----
 function isContainer(v){
   return v !== null && typeof v === "object" && !(v instanceof FloatVal) &&
          !(v instanceof BinVal) && !(v instanceof ExtVal) && !(v instanceof TimestampVal);
@@ -727,18 +696,15 @@ function typeOf(v){
   if(typeof v === "object") return "oggetto";
   if(typeof v === "string") return "stringa";
   if(typeof v === "boolean") return "booleano";
-  return "intero"; // number intero o BigInt
+  return "intero";
 }
-// I valori si mostrano come sono scritti nel file, senza conversioni:
-// un timestamp resta un timestamp, i byte restano byte (in esadecimale,
-// tutti, senza tagli), un testo vuoto resta vuoto.
+
 function fmtFloat(v, is32){
   if(!isFinite(v)) return String(v);
   if(Object.is(v, -0)) return "-0.0";
   var s = String(v);
   if(is32){
-    // Forma più corta che, riletta come decimale a 32 bit, ridà lo stesso
-    // valore: 0.1 resta 0.1, senza le cifre in più della conversione a 64.
+
     for(var p = 1; p <= 9; p++){
       var raw = v.toPrecision(p);
       var trimmed = raw.replace(/(\.\d*?)0+([eE].*)?$/, "$1$2").replace(/\.(?=[eE]|$)/, "");
@@ -751,7 +717,7 @@ function fmtFloat(v, is32){
       }
     }
   }
-  // Il punto decimale distingue un decimale da un intero (1.0 contro 1).
+
   if(/^-?\d+$/.test(s) && Math.abs(v) < 1e15) return s + ".0";
   return s;
 }
@@ -761,14 +727,11 @@ function hexOf(bytes){
     out.push(bytes[i].toString(16).padStart(2, "0").toUpperCase());
   return out.join("");
 }
-// Solo il timestamp: i secondi, con i nanosecondi dopo il punto se ci sono.
-// Niente conversione in data leggibile.
+
 function fmtTimestamp(v){
   if(v.ns === 0) return String(v.sec);
   if(v.sec >= 0) return v.sec + "." + String(v.ns).padStart(9, "0");
-  // Prima del 1970 il valore è sec + ns/1e9 (es. sec=-2, ns=750000000
-  // è il timestamp -1.25): si scrive il numero vero, così rileggendolo
-  // si riottengono gli stessi sec e ns.
+
   return "-" + (-(v.sec + 1)) + "." + String(1000000000 - v.ns).padStart(9, "0");
 }
 function fmtVal(v){
@@ -792,9 +755,6 @@ function sanitizeTag(key){
   return t;
 }
 
-// ---- Modifica diretta dei valori ----
-// L'originale viene clonato al caricamento: così i valori cambiati si
-// riconoscono (e si contano) confrontandoli con com'erano all'inizio.
 function cloneValue(v){
   if(v instanceof FloatVal) return new FloatVal(v.v, v.is32);
   if(v instanceof BinVal) return new BinVal(v.bytes.slice());
@@ -832,8 +792,7 @@ function countEdits(v, orig){
   }
   return scalarEqual(v, orig) ? 0 : 1;
 }
-// Testo da mostrare nella casella di modifica: il valore "grezzo", senza
-// le decorazioni della vista (niente virgolette per il testo vuoto, ecc.).
+
 function editableText(v){
   if(v === null) return "null";
   if(v instanceof FloatVal) return fmtFloat(v.v, v.is32);
@@ -841,8 +800,7 @@ function editableText(v){
   if(v instanceof TimestampVal) return fmtTimestamp(v);
   return String(v);
 }
-// Riusa la stessa validazione della lettura XML, così un valore modificato
-// qui e lo stesso valore scritto nell'XML danno lo stesso risultato.
+
 function parseEditedValue(text, tipo, oldValue, path){
   if(tipo === "nullo" && text.trim() !== "" && text.trim().toLowerCase() !== "null")
     throw new Error(t("nullEditError"));
@@ -858,7 +816,6 @@ function parseEditedValue(text, tipo, oldValue, path){
   return v;
 }
 
-// ---- Statistiche ----
 function statsOf(root){
   var st = { fields: 0, containers: 0, leaves: 0, depth: 0 };
   (function walk(v, d){
@@ -874,7 +831,6 @@ function statsOf(root){
   return st;
 }
 
-// ---- Ricerca: un nodo corrisponde per chiave, valore o percorso ----
 function nodeMatches(key, path, v, q){
   if(!q) return false;
   if(key && key.toLowerCase().indexOf(q) !== -1) return true;
@@ -886,15 +842,6 @@ function nodeMatches(key, path, v, q){
   return false;
 }
 
-// ---- Rendering dei valori inscatolati, senza tag (stringa HTML) ----
-// Ritorna {html, matches}; html è null se il ramo è escluso dalla ricerca.
-// parent/parentKey dicono dove vive il valore (per modificarlo sul posto:
-// il percorso testuale non basta, le chiavi possono contenere punti);
-// orig è il valore com'era al caricamento; targets raccoglie, in ordine,
-// i valori modificabili disegnati, e il pulsante ✎ li richiama per indice.
-// Con onlyModified restano solo i valori cambiati rispetto a orig (e le
-// scatole che li contengono); si combina con la ricerca: un valore deve
-// soddisfare entrambi i filtri.
 function renderNode(key, attrHtml, v, path, depth, q, forceShow, parent, parentKey, orig, targets, onlyModified){
   var selfMatch = nodeMatches(key, path, v, q);
   var showAll = forceShow || selfMatch;
@@ -940,8 +887,7 @@ function renderNode(key, attrHtml, v, path, depth, q, forceShow, parent, parentK
     if(r.html !== null){ kidsHtml += r.html; shown++; }
     matches += r.matches;
   }
-  // Una scatola resta solo se contiene qualcosa da mostrare; fa eccezione
-  // la scatola vuota trovata dalla ricerca, che si mostra da sola.
+
   if(shown === 0 && (onlyModified || (q && !showAll))) return { html: null, matches: 0 };
 
   var meta = (isArr ? t("listWord") + " · " : "") + entries.length + " " +
@@ -961,15 +907,11 @@ function renderNode(key, attrHtml, v, path, depth, q, forceShow, parent, parentK
 
 function renderTree(root, q, targets, origRoot, onlyModified){
   q = (q || "").trim().toLowerCase();
-  // I nomi dei contenitori sono quelli scritti nel file, senza tradurli;
-  // la scatola più esterna nel file non ha nome, quindi non ne mostra uno.
+
   return renderNode(null, "", root, "", 0, q, false, null, null, origRoot, targets,
                     !!onlyModified);
 }
 
-// ---- Esportazione XML vero ----
-// Anche nell'XML i valori restano quelli del file: timestamp come numero,
-// byte in esadecimale, niente conversioni.
 function xmlNode(tag, extraAttrs, v, indent){
   var pad = "  ".repeat(indent);
   var attrs = extraAttrs || "";
@@ -1010,14 +952,10 @@ function xmlNode(tag, extraAttrs, v, indent){
          "</" + tag + ">";
 }
 function toXML(root){
-  // Nel file il contenitore più esterno non ha nome: nell'XML un tag serve,
-  // e si chiama root. Tutti gli altri tag sono i nomi scritti nel file.
+
   return '<?xml version="1.0" encoding="UTF-8"?>\n' + xmlNode("root", "", root, 0) + "\n";
 }
 
-// ---- Lettura XML (il percorso inverso: XML -> dati) ----
-// Parser piccolo ma completo per l'XML esportato da qui, anche modificato a
-// mano: tag, attributi, testo, entità, CDATA, commenti e dichiarazione.
 function decodeEntities(s, where){
   return s.replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);|&/g, function(m, body){
     if(!body) throw new Error(t("errAmp", { where: where }));
@@ -1067,7 +1005,7 @@ function parseXMLDocument(text){
     return name;
   }
   function parseElement(){
-    pos++; // salta '<'
+    pos++;
     var tag = readName();
     var attrs = {};
     for(;;){
@@ -1156,10 +1094,7 @@ function hexToBytes(s, path){
   for(var i = 0; i < out.length; i++) out[i] = parseInt(clean.substr(i * 2, 2), 16);
   return out;
 }
-// Solo il timestamp, così com'è nel file: secondi, con i nanosecondi dopo
-// il punto se ci sono (fino a 9 cifre). L'unica eccezione è l'XML esportato
-// dalle versioni precedenti, che scriveva la data con il timestamp tra
-// parentesi: quello si continua a leggere, prendendo il timestamp.
+
 function parseTimestampText(s, path){
   var txt = s.trim();
   var m = txt.match(/\((-?\d+)\.(\d{1,9})\)\s*$/);
@@ -1207,8 +1142,7 @@ function leafFromXML(el, tipo, path, warnings){
       return null;
     case "binario":
     case "ext": {
-      // codifica="hex" è il formato attuale; senza, o con "base64", è
-      // l'XML esportato dalle versioni precedenti e si legge com'era.
+
       var bytes = el.attrs.codifica === "hex" ? hexToBytes(text, path)
                                               : base64ToBytes(text, path);
       if(el.attrs.byte !== undefined && Number(el.attrs.byte) !== bytes.length)
@@ -1220,11 +1154,11 @@ function leafFromXML(el, tipo, path, warnings){
       return new ExtVal(code, bytes);
     }
     case "timestamp":
-    case "data": return parseTimestampText(text, path); // "data": XML delle versioni precedenti
+    case "data": return parseTimestampText(text, path);
   }
   throw new Error(t("errUnknownType", { tipo: tipo, where: wherePath(path) }));
 }
-// Senza attributo tipo (XML scritto a mano) il tipo si deduce dal contenuto.
+
 function inferScalar(el, path){
   var t = el.text.trim();
   if(t === "") return "";
@@ -1289,14 +1223,8 @@ function parseXMLValue(text){
   return { value: value, warnings: warnings };
 }
 
-// ---- Encoder MessagePack (dati -> .bin) ----
-// Se arriva anche il layout letto dal .bin originale, ogni campo viene
-// riscritto con la stessa larghezza di marcatore, quando il nuovo valore
-// ci sta: version int32 e salt int64 conservano quindi anche i byte
-// nulli iniziali. Senza layout (per esempio da XML) si usa la forma
-// MessagePack più corta.
 function encodeMsgPack(rootValue, layout, trailingBytes){
-  var chunks = []; // byte singoli o Uint8Array
+  var chunks = [];
   var scratch = new DataView(new ArrayBuffer(8));
   function byte(b){ chunks.push(b & 0xff); }
   function raw(n){ chunks.push(new Uint8Array(scratch.buffer.slice(0, n))); }
@@ -1339,8 +1267,7 @@ function encodeMsgPack(rootValue, layout, trailingBytes){
       else { byte(0xd3); i64(big); }
     }
   }
-  // code8 può essere null: liste e oggetti non hanno la forma a 8 bit.
-  // Con il layout originale si conserva anche la larghezza dell'intestazione.
+
   function writeLen(fixPrefix, fixMask, fixMax, code8, code16, code32, n, layout){
     if(layout){
       var marker = layout.marker;
@@ -1403,7 +1330,7 @@ function encodeMsgPack(rootValue, layout, trailingBytes){
       var c4 = new Uint8Array(4);
       new DataView(c4.buffer).setUint32(0, sec);
       writeExt(-1, c4);
-    } else if(sec >= 0 && sec < 17179869184){ // sotto 2^34: forma a 64 bit
+    } else if(sec >= 0 && sec < 17179869184){
       var c8 = new Uint8Array(8);
       new DataView(c8.buffer).setBigUint64(0, (BigInt(ns) << 34n) | BigInt(sec));
       writeExt(-1, c8);
@@ -1440,9 +1367,7 @@ function encodeMsgPack(rootValue, layout, trailingBytes){
       return;
     }
     var keys = Object.keys(v);
-    // L'ordine originale delle chiavi si conserva anche quando sono
-    // numeri scritti come testo ("10", "1", "2"...), che un oggetto
-    // JavaScript riordinerebbe da solo.
+
     var entries = layout && layout.entries && layout.entries.length === keys.length &&
       new Set(layout.entries.map(function(entry){ return entry.key; })).size === keys.length &&
       layout.entries.every(function(entry){
@@ -1467,13 +1392,6 @@ function encodeMsgPack(rootValue, layout, trailingBytes){
   return out;
 }
 
-
-// ---- Hash Butcher Hero ----
-// Il salvataggio di Butcher Hero (radice version/salt/time/data/hash)
-// firma i dati così: MD5(byte grezzi di data + stringa segreta fissa
-// con marcatore MessagePack + salt in forma MessagePack più corta),
-// risultato in esadecimale maiuscolo con trattini. version e time non
-// entrano nel calcolo. Se la struttura non è quella, non si tocca nulla.
 var BUTCHER_HASH_SECRET = "5b5496vn7456oodw976d95mo";
 function md5Bytes(msg){
   var S = [7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,
@@ -1541,8 +1459,7 @@ function resignButcherHero(bytes, rootValue, layout){
     if(h) hex += "-";
     hex += digest[h].toString(16).toUpperCase().padStart(2, "0");
   }
-  // Sostituisce i 47 caratteri dell'hash nel file già codificato,
-  // cercando la chiave "hash" con la sua intestazione str8 da 47.
+
   var needle = [0xa4, 0x68, 0x61, 0x73, 0x68, 0xd9, 0x2f];
   for(var pos = bytes.length - needle.length - 47; pos >= 0; pos--){
     var ok = true;
@@ -1556,7 +1473,6 @@ function resignButcherHero(bytes, rootValue, layout){
   return bytes;
 }
 
-// ---- Interfaccia ----
 if(typeof document !== "undefined" && document.getElementById("slot")){
   var slot = document.getElementById("slot");
   var input = document.getElementById("file");
@@ -1600,14 +1516,10 @@ if(typeof document !== "undefined" && document.getElementById("slot")){
         esc(t(statsError.key, { msg: statsError.msg })) + "</span>";
   }
 
-  // Applica la lingua scelta a tutta l'interfaccia. Nomi e valori del
-  // salvataggio non cambiano: si ridisegna l'albero solo per le etichette
-  // (tipi, conteggi, "modificato"), conservando rami aperti e selezione.
   function applyLanguage(){
     document.documentElement.lang = LANG;
     document.title = t("title");
-    // Il tasto indietro riporta al menu nella lingua corrente, anche se
-    // l'utente l'ha cambiata qui nell'editor.
+
     var backlink = document.querySelector(".backlink");
     if(backlink) backlink.setAttribute("href", "index.html?lang=" + LANG);
     document.querySelectorAll("[data-i18n]").forEach(function(el){
@@ -1650,8 +1562,7 @@ if(typeof document !== "undefined" && document.getElementById("slot")){
     langbtn.setAttribute("aria-expanded", "false");
     if(refocus) langbtn.focus();
   }
-  // Le opzioni nascono da LANGUAGES, già in ordine alfabetico, con il
-  // solo nome della lingua.
+
   LANGUAGES.forEach(function(l){
     var btn = document.createElement("button");
     btn.type = "button";
@@ -1712,8 +1623,6 @@ if(typeof document !== "undefined" && document.getElementById("slot")){
     return found;
   }
 
-  // preserveOpen: dopo una modifica l'albero si ridisegna, ma i rami aperti
-  // e il campo selezionato restano quelli di prima.
   function showTree(preserveOpen, keepError){
     var openFlags = null, selPath = null;
     if(preserveOpen){
@@ -1862,10 +1771,6 @@ if(typeof document !== "undefined" && document.getElementById("slot")){
     onlyModified = !onlyModified;
     showTree();
   });
-
-  // ---- Editor inline di un valore ----
-  // Il tipo non si può cambiare: resta quello scritto nel file, si modifica
-  // solo il valore.
 
   function cancelEditor(){
     if(!editingLeaf) return;
@@ -2022,9 +1927,7 @@ if(typeof document !== "undefined" && document.getElementById("slot")){
     try{
       var bytes = encodeMsgPack(root, originalLayout, originalTrailingBytes);
       bytes = resignButcherHero(bytes, root, originalLayout);
-      // Con modifiche fatte qui dentro il nome dice "-modificato"; da un
-      // .bin senza modifiche "-ricostruito", per non confonderlo con
-      // l'originale; da XML prende il nome dell'XML.
+
       var name = stem() + (hasEdits() ? t("suffixModified")
                                        : sourceKind === "bin" ? t("suffixRebuilt") : "") + ".bin";
       downloadBlob(new Blob([bytes], { type: "application/octet-stream" }), name);
