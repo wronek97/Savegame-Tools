@@ -1467,6 +1467,95 @@ function encodeMsgPack(rootValue, layout, trailingBytes){
   return out;
 }
 
+
+// ---- Hash Butcher Hero ----
+// Il salvataggio di Butcher Hero (radice version/salt/time/data/hash)
+// firma i dati così: MD5(byte grezzi di data + stringa segreta fissa
+// con marcatore MessagePack + salt in forma MessagePack più corta),
+// risultato in esadecimale maiuscolo con trattini. version e time non
+// entrano nel calcolo. Se la struttura non è quella, non si tocca nulla.
+var BUTCHER_HASH_SECRET = "5b5496vn7456oodw976d95mo";
+function md5Bytes(msg){
+  var S = [7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,
+           5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,
+           4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,
+           6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21];
+  var K = [];
+  for(var i = 0; i < 64; i++) K.push(Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) >>> 0);
+  var len = msg.length;
+  var padded = new Uint8Array(((len + 9 + 63) >> 6) << 6);
+  padded.set(msg);
+  padded[len] = 0x80;
+  var dv = new DataView(padded.buffer);
+  dv.setUint32(padded.length - 8, (len << 3) >>> 0, true);
+  dv.setUint32(padded.length - 4, Math.floor(len / 536870912), true);
+  var a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+  for(var off = 0; off < padded.length; off += 64){
+    var M = [];
+    for(var k = 0; k < 16; k++) M.push(dv.getUint32(off + k * 4, true));
+    var A = a0, B = b0, C = c0, D = d0;
+    for(var j = 0; j < 64; j++){
+      var F, g;
+      if(j < 16){ F = (B & C) | (~B & D); g = j; }
+      else if(j < 32){ F = (D & B) | (~D & C); g = (5 * j + 1) & 15; }
+      else if(j < 48){ F = B ^ C ^ D; g = (3 * j + 5) & 15; }
+      else { F = C ^ (B | ~D); g = (7 * j) & 15; }
+      F = (F + A + K[j] + M[g]) >>> 0;
+      A = D; D = C; C = B;
+      B = (B + ((F << S[j]) | (F >>> (32 - S[j])))) >>> 0;
+    }
+    a0 = (a0 + A) >>> 0; b0 = (b0 + B) >>> 0;
+    c0 = (c0 + C) >>> 0; d0 = (d0 + D) >>> 0;
+  }
+  var out = new Uint8Array(16), ov = new DataView(out.buffer);
+  ov.setUint32(0, a0, true); ov.setUint32(4, b0, true);
+  ov.setUint32(8, c0, true); ov.setUint32(12, d0, true);
+  return out;
+}
+function resignButcherHero(bytes, rootValue, layout){
+  if(!rootValue || typeof rootValue !== "object" || Array.isArray(rootValue)) return bytes;
+  var keys = ["version", "salt", "time", "data", "hash"];
+  for(var i = 0; i < keys.length; i++)
+    if(!Object.prototype.hasOwnProperty.call(rootValue, keys[i])) return bytes;
+  if(!rootValue.data || typeof rootValue.data !== "object") return bytes;
+  var salt = rootValue.salt;
+  if(typeof salt !== "bigint" && !(typeof salt === "number" && Number.isInteger(salt))) return bytes;
+  if(typeof rootValue.hash !== "string" ||
+     !/^[0-9A-F]{2}(-[0-9A-F]{2}){15}$/.test(rootValue.hash)) return bytes;
+  var dataLayout = null;
+  if(layout && layout.entries){
+    for(var e = 0; e < layout.entries.length; e++)
+      if(layout.entries[e].key === "data") dataLayout = layout.entries[e].valueLayout;
+  }
+  var dataBytes = encodeMsgPack(rootValue.data, dataLayout);
+  var secret = new TextEncoder().encode(BUTCHER_HASH_SECRET);
+  var saltBytes = encodeMsgPack(salt);
+  var buf = new Uint8Array(dataBytes.length + 1 + secret.length + saltBytes.length);
+  buf.set(dataBytes, 0);
+  buf[dataBytes.length] = 0xa0 | secret.length;
+  buf.set(secret, dataBytes.length + 1);
+  buf.set(saltBytes, dataBytes.length + 1 + secret.length);
+  var digest = md5Bytes(buf);
+  var hex = "";
+  for(var h = 0; h < digest.length; h++){
+    if(h) hex += "-";
+    hex += digest[h].toString(16).toUpperCase().padStart(2, "0");
+  }
+  // Sostituisce i 47 caratteri dell'hash nel file già codificato,
+  // cercando la chiave "hash" con la sua intestazione str8 da 47.
+  var needle = [0xa4, 0x68, 0x61, 0x73, 0x68, 0xd9, 0x2f];
+  for(var pos = bytes.length - needle.length - 47; pos >= 0; pos--){
+    var ok = true;
+    for(var n = 0; n < needle.length; n++)
+      if(bytes[pos + n] !== needle[n]){ ok = false; break; }
+    if(ok){
+      for(var c = 0; c < 47; c++) bytes[pos + needle.length + c] = hex.charCodeAt(c);
+      return bytes;
+    }
+  }
+  return bytes;
+}
+
 // ---- Interfaccia ----
 if(typeof document !== "undefined" && document.getElementById("slot")){
   var slot = document.getElementById("slot");
@@ -1932,6 +2021,7 @@ if(typeof document !== "undefined" && document.getElementById("slot")){
     if(root === null) return;
     try{
       var bytes = encodeMsgPack(root, originalLayout, originalTrailingBytes);
+      bytes = resignButcherHero(bytes, root, originalLayout);
       // Con modifiche fatte qui dentro il nome dice "-modificato"; da un
       // .bin senza modifiche "-ricostruito", per non confonderlo con
       // l'originale; da XML prende il nome dell'XML.
@@ -1952,6 +2042,7 @@ if(typeof document !== "undefined" && document.getElementById("slot")){
 
 if(typeof module !== "undefined"){
   module.exports = { decodeMsgPack: decodeMsgPack, encodeMsgPack: encodeMsgPack,
+                     resignButcherHero: resignButcherHero, md5Bytes: md5Bytes,
                      renderTree: renderTree, toXML: toXML, parseXMLValue: parseXMLValue,
                      statsOf: statsOf, fmtVal: fmtVal, cloneValue: cloneValue,
                      countEdits: countEdits, editableText: editableText,
